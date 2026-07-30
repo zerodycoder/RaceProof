@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added bounded Laravel database/Redis queue race orchestration with one
+  run-scoped queue and distinct `ShouldQueue` job per participant, native worker
+  execution and retries, fail-closed job/connection validation, exact cleanup,
+  queue-aware redacted evidence, real consumer/Redis CI, and
+  MySQL/PostgreSQL invariants.
+
 ## [1.0.0-beta.2] - 2026-11-29
 
 - Allowed `symfony/process` 8 so `raceproof/laravel` installs into a fresh
