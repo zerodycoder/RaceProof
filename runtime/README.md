@@ -9,7 +9,7 @@ coordinator, or network behavior. Signed prerelease `v1.0.0-beta.1` is available
 from [Packagist](https://packagist.org/packages/raceproof/runtime).
 
 ```bash
-composer require raceproof/runtime:^1.0.0-beta.1@beta
+composer require raceproof/runtime:^1.0.0-beta.2@beta
 ```
 
 ```php

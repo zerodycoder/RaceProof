@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [1.0.0-beta.2] - 2026-11-29
+
 - Allowed `symfony/process` 8 so `raceproof/laravel` installs into a fresh
   Laravel 13 application on PHP 8.4 or newer, where the documented
   `composer require` previously failed against the skeleton's locked Symfony

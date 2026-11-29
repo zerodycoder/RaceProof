@@ -20,6 +20,30 @@ Every future release section must list required code/configuration changes,
 deprecated paths, and safe rollback constraints. "No migration required" must
 be stated explicitly when true.
 
+### From 1.0.0-beta.1 to 1.0.0-beta.2
+
+Update both packages together:
+
+```bash
+composer require raceproof/runtime:^1.0.0-beta.2@beta
+composer require raceproof/laravel:^1.0.0-beta.2@beta --dev
+```
+
+- Required when `config/raceproof.php` was published from beta.1: add the
+  coordinator `driver` key described in
+  [coordinator driver configuration](#coordinator-driver-configuration), or
+  republish the file. Without it every race fails closed with
+  `Configuration [raceproof.coordinator.driver] must be a string.`
+- No migration required for
+  [Symfony Process 8](#symfony-process-8),
+  [counted race assertions](#counted-race-assertions), or the default local
+  [worker transport](#worker-transport-configuration).
+- Deprecated paths: none.
+- Rollback: require both packages at `1.0.0-beta.1` again. A published
+  configuration file with the extra `driver`, `redis`, and `worker_transport`
+  keys remains valid for beta.1, which ignores them. Clean retained Redis runs
+  first if the Redis coordinator was selected.
+
 ### Symfony Process 8
 
 No migration required. `raceproof/laravel` now accepts `symfony/process`
