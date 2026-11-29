@@ -17,13 +17,15 @@ final class QueuedKernelRunnerTest extends TestCase
 
         /** @var array<string, mixed> $evidence */
         $evidence = json_decode(trim($process->getOutput()), true, 512, JSON_THROW_ON_ERROR);
+        // On failure, show every participant's outcome instead of a bare row count.
+        $context = json_encode($evidence, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
-        self::assertSame(3, $evidence['rows']['checkpointed']);
-        self::assertSame(2, $evidence['rows']['retried']);
-        self::assertSame(0, $evidence['rows']['remaining_jobs']);
-        self::assertSame(['204' => 3], $evidence['checkpointed']['statuses']);
-        self::assertSame(['204' => 2], $evidence['retried']['statuses']);
-        self::assertSame([], $evidence['exhausted']['statuses']);
+        self::assertSame(3, $evidence['rows']['checkpointed'], $context);
+        self::assertSame(2, $evidence['rows']['retried'], $context);
+        self::assertSame(0, $evidence['rows']['remaining_jobs'], $context);
+        self::assertSame(['204' => 3], $evidence['checkpointed']['statuses'], $context);
+        self::assertSame(['204' => 2], $evidence['retried']['statuses'], $context);
+        self::assertSame([], $evidence['exhausted']['statuses'], $context);
 
         foreach ($evidence['checkpointed']['participants'] as $participant) {
             self::assertSame('queue', $participant['execution']);
