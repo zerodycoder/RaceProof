@@ -9,8 +9,11 @@ use Illuminate\Contracts\Queue\Factory as QueueFactory;
 use Illuminate\Contracts\Queue\Queue;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RaceProof\Laravel\Contracts\CoordinatorStore;
 use RaceProof\Laravel\Data\ParticipantContext;
 use RaceProof\Laravel\Data\QueueSpec;
@@ -176,6 +179,52 @@ final class QueueExecutionEdgesTest extends TestCase
         }
     }
 
+    public function test_worker_rejects_a_delete_on_missing_attribute_if_parent_validation_is_bypassed(): void
+    {
+        $this->assertWorkerRejectsDeleteOnMissing(QueueEdgeDeleteMissingModelsAttributeJob::class, false);
+    }
+
+    /**
+     * Laravel 12 payloads carry no deleteWhenMissingModels key; its queue handler
+     * reads the job class instead, so the worker must do the same.
+     *
+     * @param  class-string<ShouldQueue>  $jobClass
+     */
+    #[DataProvider('deleteOnMissingJobs')]
+    public function test_worker_reads_the_delete_on_missing_policy_from_the_class_when_the_payload_omits_it(
+        string $jobClass,
+    ): void {
+        $this->assertWorkerRejectsDeleteOnMissing($jobClass, true);
+    }
+
+    /** @return array<string, array{class-string<ShouldQueue>}> */
+    public static function deleteOnMissingJobs(): array
+    {
+        return [
+            'property' => [QueueEdgeDeleteMissingModelsJob::class],
+            'attribute' => [QueueEdgeDeleteMissingModelsAttributeJob::class],
+        ];
+    }
+
+    public function test_a_payload_without_the_delete_on_missing_key_still_runs_an_ordinary_job(): void
+    {
+        $plan = $this->plan(QueueEdgeSuccessJob::class);
+        $store = $this->app->make(CoordinatorStore::class);
+        $store->createRun($plan);
+        $queueName = $plan->queue?->queueFor($plan->runId, 'p1');
+        self::assertNotNull($queueName);
+        $this->pushWithoutDeleteOnMissingKey(new QueueEdgeSuccessJob, $queueName);
+        $executor = $this->app->make(QueueJobExecutor::class);
+        $context = new ParticipantContext($plan->runId, 'p1');
+
+        $executor->prepare($plan, $context);
+        $result = $executor->execute($plan, $context);
+
+        self::assertTrue($result->successful());
+        self::assertSame(0, $this->queue()->size($queueName));
+        $store->cleanup($plan->runId);
+    }
+
     public function test_a_job_that_fails_itself_cannot_be_reported_as_successful(): void
     {
         $plan = $this->plan(QueueEdgeSelfFailJob::class);
@@ -241,6 +290,48 @@ final class QueueExecutionEdgesTest extends TestCase
     {
         return $this->app->make(QueueFactory::class)->connection('raceproof_testing');
     }
+
+    /** @param class-string<ShouldQueue> $jobClass */
+    private function assertWorkerRejectsDeleteOnMissing(string $jobClass, bool $withoutPayloadKey): void
+    {
+        $plan = $this->plan($jobClass);
+        $store = $this->app->make(CoordinatorStore::class);
+        $store->createRun($plan);
+        $queueName = $plan->queue?->queueFor($plan->runId, 'p1');
+        self::assertNotNull($queueName);
+
+        if ($withoutPayloadKey) {
+            $this->pushWithoutDeleteOnMissingKey(new $jobClass, $queueName);
+        } else {
+            $this->queue()->push(new $jobClass, '', $queueName);
+        }
+
+        try {
+            $this->app->make(QueueJobExecutor::class)->prepare(
+                $plan,
+                new ParticipantContext($plan->runId, 'p1'),
+            );
+            self::fail('Expected the delete-on-missing policy to be rejected.');
+        } catch (InvalidRacePlan $exception) {
+            self::assertStringContainsString('job-owned retry policy', $exception->getMessage());
+            self::assertSame(0, $this->queue()->size($queueName));
+        } finally {
+            $store->cleanup($plan->runId);
+        }
+    }
+
+    /** Stores the job with the payload shape Laravel 12 produces. */
+    private function pushWithoutDeleteOnMissingKey(object $job, string $queueName): void
+    {
+        $this->queue()->push($job, '', $queueName);
+        $row = DB::connection('testing')->table('jobs')->where('queue', $queueName)->sole();
+        $payload = json_decode((string) $row->payload, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($payload);
+        unset($payload['deleteWhenMissingModels']);
+        DB::connection('testing')->table('jobs')->where('id', $row->id)->update([
+            'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
+        ]);
+    }
 }
 
 final class QueueEdgeSuccessJob implements ShouldQueue
@@ -274,6 +365,14 @@ final class QueueEdgeDeleteMissingModelsJob implements ShouldQueue
     use Queueable;
 
     public bool $deleteWhenMissingModels = true;
+
+    public function handle(): void {}
+}
+
+#[DeleteWhenMissingModels]
+final class QueueEdgeDeleteMissingModelsAttributeJob implements ShouldQueue
+{
+    use Queueable;
 
     public function handle(): void {}
 }

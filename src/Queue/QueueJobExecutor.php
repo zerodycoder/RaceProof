@@ -18,6 +18,7 @@ use RaceProof\Laravel\Data\RacePlan;
 use RaceProof\Laravel\Data\TimelineEvent;
 use RaceProof\Laravel\Exceptions\InvalidRacePlan;
 use RaceProof\Laravel\Support\SensitiveDataRedactor;
+use ReflectionClass;
 use Throwable;
 
 /**
@@ -274,7 +275,8 @@ final class QueueJobExecutor implements ParticipantExecutor
         } while (true);
     }
 
-    private function usesRaceProofRetryPolicy(Job $job): bool
+    /** @param class-string $jobClass */
+    private function usesRaceProofRetryPolicy(Job $job, string $jobClass): bool
     {
         if (
             $job->maxTries() !== null
@@ -289,17 +291,37 @@ final class QueueJobExecutor implements ParticipantExecutor
 
         return ($payload['backoff'] ?? null) === null
             && ($payload['failOnTimeout'] ?? false) === false
-            && ($payload['deleteWhenMissingModels'] ?? false) === false;
+            && ! $this->deletesWhenMissingModels($payload, $jobClass);
+    }
+
+    /**
+     * Laravel 13 records the delete-on-missing-models policy in the payload.
+     * Laravel 12 does not: its queue handler reads the job class's default
+     * property or attribute when a model is missing, so check the same places.
+     *
+     * @param  array<mixed>  $payload
+     * @param  class-string  $jobClass
+     */
+    private function deletesWhenMissingModels(array $payload, string $jobClass): bool
+    {
+        if (array_key_exists('deleteWhenMissingModels', $payload)) {
+            return $payload['deleteWhenMissingModels'] !== false;
+        }
+
+        $reflection = new ReflectionClass($jobClass);
+
+        return ($reflection->getDefaultProperties()['deleteWhenMissingModels'] ?? false) !== false
+            || $reflection->getAttributes('Illuminate\\Queue\\Attributes\\DeleteWhenMissingModels') !== [];
     }
 
     private function validateReservedJob(Job $job, string $expectedClass): void
     {
-        if (! hash_equals($expectedClass, $job->resolveName())) {
+        if (! hash_equals($expectedClass, $job->resolveName()) || ! class_exists($expectedClass)) {
             $job->delete();
             throw new InvalidRacePlan('The run-scoped queue returned an unexpected job class.');
         }
 
-        if (! $this->usesRaceProofRetryPolicy($job)) {
+        if (! $this->usesRaceProofRetryPolicy($job, $expectedClass)) {
             $job->delete();
             throw new InvalidRacePlan('The queued job contains an unsupported job-owned retry policy.');
         }
