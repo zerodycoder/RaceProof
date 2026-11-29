@@ -43,7 +43,8 @@ requires both packages from this checkout with the constraints the
 packages, so a conflict with the skeleton's locked dependencies fails exactly as
 it would for a new user. It then runs `raceproof:install`, migrates a disposable
 allowlisted SQLite file, runs Doctor's self-test, and executes the guide's broken
-and fixed overselling races from the [skeleton overlay](../tests/SkeletonApp/README.md).
+and fixed overselling races from the [skeleton overlay](../tests/SkeletonApp/README.md)
+with `--fail-on-risky`, so a race-only test must record its race assertions.
 The final step verifies the JUnit result, that both packages were installed from
 the checkout rather than Packagist, and that PHP 8.4 or newer resolved Symfony
 Process 8 while older PHP resolved Symfony Process 7. CI runs it on PHP 8.3 and

@@ -260,6 +260,11 @@ function skeletonVerify(string $root, string $skeleton): void
             throw new RuntimeException("Skeleton test {$case->getAttribute('name')} did not pass.");
         }
 
+        // Race assertions must reach PHPUnit's counter, or race-only tests are risky.
+        if ((int) $case->getAttribute('assertions') < 1) {
+            throw new RuntimeException("Skeleton test {$case->getAttribute('name')} recorded no assertions.");
+        }
+
         $names[] = $case->getAttribute('name');
     }
 

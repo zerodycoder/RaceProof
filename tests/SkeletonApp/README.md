@@ -16,8 +16,9 @@ with the documented install constraints and without `--with-all-dependencies`:
 3. run `raceproof:install`, migrate a disposable file-backed SQLite database
    that is the only allowlisted RaceProof database, and run Doctor's
    self-test;
-4. run the guide's broken and fixed overselling races, then verify the JUnit
-   result and the resolved `symfony/process` major for the running PHP version.
+4. run the guide's broken and fixed overselling races with `--fail-on-risky`,
+   then verify the JUnit result, that each race test recorded assertions, and
+   the resolved `symfony/process` major for the running PHP version.
 
 The published [overselling example](../../examples/overselling/routes.php)
 becomes the skeleton's `routes/api.php`; it is not duplicated here.

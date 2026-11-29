@@ -10,6 +10,10 @@
   on PHP 8.3 and 8.5, installs both packages with the documented constraints and
   without `--with-all-dependencies`, and runs the five-minute guide's broken and
   fixed overselling races.
+- Counted race-result assertions for PHPUnit and Pest, so a test that only
+  asserts on the race is no longer reported as risky and passes under
+  `failOnRisky`. Generated PHPUnit race tests no longer need
+  `addToAssertionCount()`.
 - Removed an unreachable `false` check on `SplFileObject::fgets()` in the file
   coordinator timeline reader that newer PHPStan releases reject.
 - Added an opt-in authenticated remote worker transport with static agent
