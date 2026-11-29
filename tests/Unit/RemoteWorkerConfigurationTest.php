@@ -84,6 +84,84 @@ final class RemoteWorkerConfigurationTest extends TestCase
         }
     }
 
+    public function test_participants_wrap_round_robin_across_three_agents(): void
+    {
+        $config = $this->config(agents: ['agent-a', 'agent-b', 'agent-c']);
+
+        self::assertSame(
+            ['agent-a', 'agent-b', 'agent-c', 'agent-a', 'agent-a'],
+            array_map($config->agentFor(...), ['p1', 'p2', 'p3', 'p4', 'p100']),
+        );
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, string|null}> */
+    public static function boundaries(): iterable
+    {
+        $ranges = [
+            'messageTtlMs' => [1_000, 60_000, 'message TTL', ['maxClockSkewMs' => 0]],
+            'maxClockSkewMs' => [0, 5_000, 'clock skew', []],
+            'pollIntervalMs' => [1, 1_000, 'poll interval', []],
+            'stateTtlSeconds' => [60, 604_800, 'state TTL', []],
+            'heartbeatTtlMs' => [1_000, 60_000, 'heartbeat TTL', []],
+            'shutdownTimeoutMs' => [100, 10_000, 'shutdown timeout', []],
+            'maxConcurrency' => [1, 100, 'agent concurrency', []],
+            'controlMessageBytes' => [512, 8_192, 'control message byte limit', []],
+            'outputBytes' => [0, 65_536, 'output byte limit', []],
+            'clockSyncMaxRttMs' => [1, 1_000, 'clock synchronization RTT', []],
+            'maxPendingControls' => [1, 10_000, 'pending control limit', []],
+        ];
+
+        foreach ($ranges as $parameter => [$minimum, $maximum, $name, $context]) {
+            $error = "RaceProof remote {$name} configuration is invalid.";
+
+            yield "{$parameter} minimum" => [[...$context, $parameter => $minimum], null];
+            yield "{$parameter} below minimum" => [[...$context, $parameter => $minimum - 1], $error];
+            yield "{$parameter} maximum" => [[...$context, $parameter => $maximum], null];
+            yield "{$parameter} above maximum" => [[...$context, $parameter => $maximum + 1], $error];
+        }
+
+        $secretError = 'RaceProof remote authentication secret configuration is invalid.';
+        yield 'secret of 32 bytes' => [['secret' => str_repeat('s', 32)], null];
+        yield 'secret of 31 bytes' => [['secret' => str_repeat('s', 31)], $secretError];
+        yield 'secret of 1024 bytes' => [['secret' => str_repeat('s', 1_024)], null];
+        yield 'secret of 1025 bytes' => [['secret' => str_repeat('s', 1_025)], $secretError];
+
+        $agents = array_map(static fn (int $index): string => "agent-{$index}", range(1, 33));
+        yield '32 agents' => [['agents' => array_slice($agents, 0, 32)], null];
+        yield '33 agents' => [['agents' => $agents], 'RaceProof remote agent configuration is invalid.'];
+
+        $timingError = 'RaceProof remote timing configuration is invalid.';
+        yield 'clock skew equal to the message TTL' => [['messageTtlMs' => 5_000, 'maxClockSkewMs' => 5_000], $timingError];
+        yield 'clock skew just below the message TTL' => [['messageTtlMs' => 5_000, 'maxClockSkewMs' => 4_999], null];
+        yield 'heartbeat exactly three polls' => [['pollIntervalMs' => 1_000, 'heartbeatTtlMs' => 3_000], null];
+        yield 'heartbeat just under three polls' => [['pollIntervalMs' => 1_000, 'heartbeatTtlMs' => 2_999], $timingError];
+    }
+
+    /**
+     * Inclusive bounds must be accepted and the first value outside them rejected
+     * by that bound's own check, not by a later one.
+     *
+     * @param  array<string, mixed>  $override
+     */
+    #[DataProvider('boundaries')]
+    public function test_each_limit_is_inclusive_and_rejected_by_its_own_check(array $override, ?string $error): void
+    {
+        if ($error === null) {
+            $config = $this->config(...$override);
+
+            foreach ($override as $property => $value) {
+                self::assertSame($value, $config->{$property});
+            }
+
+            return;
+        }
+
+        $this->expectException(RaceProofException::class);
+        $this->expectExceptionMessage($error);
+
+        $this->config(...$override);
+    }
+
     /**
      * @param  list<string>  $agents
      */
