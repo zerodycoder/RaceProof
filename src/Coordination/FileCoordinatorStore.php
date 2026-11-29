@@ -264,7 +264,7 @@ final class FileCoordinatorStore implements CoordinatorStore
             $line = $file->fgets();
             $lineNumber++;
 
-            if ($line === false || trim($line) === '') {
+            if (trim($line) === '') {
                 continue;
             }
 

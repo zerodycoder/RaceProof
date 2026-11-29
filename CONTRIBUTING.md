@@ -16,6 +16,7 @@ Requirements:
 composer install
 composer check
 composer consumer:check
+composer skeleton:check
 ```
 
 `composer check` runs PHPUnit, the real-process Pest contract, Pint, and PHPStan
@@ -27,6 +28,11 @@ above 90% line coverage.
 package discovery, authentication, real workers, CLI commands, and Studio
 routes without relying on the package's own Testbench bootstrap or development
 autoloading.
+
+`composer skeleton:check` installs both packages into a freshly created Laravel
+13 skeleton with the documented constraints and runs the five-minute guide, so
+new framework or Symfony majors cannot silently break first-time installation.
+It needs network access to Packagist.
 
 CI also runs `composer release:dry-run`, which builds each package twice,
 compares hashes, installs the artifact pair in a clean Composer project, and

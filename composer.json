@@ -36,7 +36,7 @@
         "illuminate/redis": "^12.0 || ^13.0",
         "illuminate/routing": "^12.0 || ^13.0",
         "illuminate/support": "^12.0 || ^13.0",
-        "symfony/process": "^7.2"
+        "symfony/process": "^7.2 || ^8.0"
     },
     "require-dev": {
         "larastan/larastan": "^3.0",
@@ -97,6 +97,18 @@
         "consumer:check": [
             "@consumer:install",
             "composer --working-dir=tests/ConsumerApp check"
+        ],
+        "skeleton:check": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php tools/skeleton/check.php reset",
+            "@composer create-project laravel/laravel:^13.0 build/skeleton --prefer-dist --no-interaction --no-progress",
+            "@php tools/skeleton/check.php configure",
+            "@composer --working-dir=build/skeleton update raceproof/runtime raceproof/laravel --prefer-dist --no-interaction --no-progress",
+            "@php build/skeleton/artisan raceproof:install --no-interaction",
+            "@php build/skeleton/artisan migrate --env=testing --force --no-interaction",
+            "@php build/skeleton/artisan raceproof:doctor --self-test --env=testing",
+            "@php build/skeleton/vendor/phpunit/phpunit/phpunit --configuration=build/skeleton/phpunit.xml --filter=OversellingRaceTest --fail-on-empty-test-suite --log-junit=build/skeleton/junit.xml",
+            "@php tools/skeleton/check.php verify"
         ],
         "validate:runtime": "composer --working-dir=runtime validate --strict",
         "format": "pint",

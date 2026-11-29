@@ -20,6 +20,15 @@ Every future release section must list required code/configuration changes,
 deprecated paths, and safe rollback constraints. "No migration required" must
 be stated explicitly when true.
 
+### Symfony Process 8
+
+No migration required. `raceproof/laravel` now accepts `symfony/process`
+`^7.2 || ^8.0`. Existing applications keep their locked Symfony Process 7
+release until they choose to update it; Composer resolves Symfony Process 8 only
+on PHP 8.4 or newer. Applications that installed the beta with
+`--with-all-dependencies` only to downgrade Symfony Process can drop that
+workaround. To roll back, require `symfony/process:^7.2` in the application.
+
 ### Coordinator driver configuration
 
 The default coordinator remains local files and requires no application change
