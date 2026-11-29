@@ -11,8 +11,19 @@ use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
+use Illuminate\Queue\Attributes\Backoff;
 use Illuminate\Queue\Attributes\Connection;
+use Illuminate\Queue\Attributes\CountCrashesAsExceptions;
+use Illuminate\Queue\Attributes\DebounceFor;
+use Illuminate\Queue\Attributes\Delay;
+use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
+use Illuminate\Queue\Attributes\FailOnTimeout;
+use Illuminate\Queue\Attributes\MaxExceptions;
+use Illuminate\Queue\Attributes\Queue;
+use Illuminate\Queue\Attributes\RetryFor;
+use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
+use Illuminate\Queue\Attributes\UniqueFor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RaceProof\Laravel\Exceptions\InvalidRacePlan;
@@ -65,6 +76,50 @@ final class QueueJobValidatorTest extends TestCase
         yield 'batch' => [(new BatchedQueueRaceJob)->withBatchId('batch-id')];
         yield 'tries attribute' => [new AttributedTriesQueueRaceJob];
         yield 'connection attribute' => [new AttributedConnectionQueueRaceJob];
+    }
+
+    /**
+     * Each entry of the policy lists is exercised on its own: no other property
+     * of the job would reject it.
+     *
+     * @return iterable<string, array{object, string}>
+     */
+    public static function singlePolicyJobs(): iterable
+    {
+        $attributes = 'Queue jobs must not define queue policy attributes.';
+
+        yield 'backoff attribute' => [new AttributedBackoffQueueRaceJob, $attributes];
+        yield 'count crashes as exceptions attribute' => [new AttributedCountCrashesQueueRaceJob, $attributes];
+        yield 'debounce attribute' => [new AttributedDebounceQueueRaceJob, $attributes];
+        yield 'delay attribute' => [new AttributedDelayQueueRaceJob, $attributes];
+        yield 'delete missing models attribute' => [new AttributedDeleteMissingModelsQueueRaceJob, $attributes];
+        yield 'fail on timeout attribute' => [new AttributedFailOnTimeoutQueueRaceJob, $attributes];
+        yield 'max exceptions attribute' => [new AttributedMaxExceptionsQueueRaceJob, $attributes];
+        yield 'queue attribute' => [new AttributedQueueQueueRaceJob, $attributes];
+        yield 'retry for attribute' => [new AttributedRetryForQueueRaceJob, $attributes];
+        yield 'timeout attribute' => [new AttributedTimeoutQueueRaceJob, $attributes];
+        yield 'unique for attribute' => [new AttributedUniqueForQueueRaceJob, $attributes];
+
+        $chainCatch = new ValidQueueRaceJob('p1');
+        $chainCatch->chainCatchCallbacks = [static fn (): null => null];
+        yield 'chain catch callbacks only' => [$chainCatch, 'Queued chains are not supported in queue races.'];
+
+        $chainConnection = new ValidQueueRaceJob('p1');
+        $chainConnection->chainConnection = 'redis';
+        yield 'chain connection only' => [$chainConnection, 'Queued chains and batches are not supported in queue races.'];
+
+        $chainQueue = new ValidQueueRaceJob('p1');
+        $chainQueue->chainQueue = 'orders';
+        yield 'chain queue only' => [$chainQueue, 'Queued chains and batches are not supported in queue races.'];
+    }
+
+    #[DataProvider('singlePolicyJobs')]
+    public function test_each_policy_entry_rejects_a_job_on_its_own(object $job, string $message): void
+    {
+        $this->expectException(InvalidRacePlan::class);
+        $this->expectExceptionMessage($message);
+
+        (new QueueJobValidator)->validate($job);
     }
 }
 
@@ -157,3 +212,38 @@ final class AttributedTriesQueueRaceJob implements ShouldQueue {}
 
 #[Connection('redis')]
 final class AttributedConnectionQueueRaceJob implements ShouldQueue {}
+
+// Attributes are matched by name, so these classes also load on Laravel 12,
+// where some of the attribute classes do not exist.
+#[Backoff(1)]
+final class AttributedBackoffQueueRaceJob implements ShouldQueue {}
+
+#[CountCrashesAsExceptions]
+final class AttributedCountCrashesQueueRaceJob implements ShouldQueue {}
+
+#[DebounceFor(1)]
+final class AttributedDebounceQueueRaceJob implements ShouldQueue {}
+
+#[Delay(1)]
+final class AttributedDelayQueueRaceJob implements ShouldQueue {}
+
+#[DeleteWhenMissingModels]
+final class AttributedDeleteMissingModelsQueueRaceJob implements ShouldQueue {}
+
+#[FailOnTimeout]
+final class AttributedFailOnTimeoutQueueRaceJob implements ShouldQueue {}
+
+#[MaxExceptions(1)]
+final class AttributedMaxExceptionsQueueRaceJob implements ShouldQueue {}
+
+#[Queue('orders')]
+final class AttributedQueueQueueRaceJob implements ShouldQueue {}
+
+#[RetryFor(5)]
+final class AttributedRetryForQueueRaceJob implements ShouldQueue {}
+
+#[Timeout(5)]
+final class AttributedTimeoutQueueRaceJob implements ShouldQueue {}
+
+#[UniqueFor(5)]
+final class AttributedUniqueForQueueRaceJob implements ShouldQueue {}

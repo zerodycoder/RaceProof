@@ -175,9 +175,9 @@ Queue races currently reject:
 - class strings, closures, reused job objects, and non-`ShouldQueue` values;
 - job-selected connections, queue names, delays, or after-commit dispatch;
 - unique, encrypted, chained, batched, or `ShouldQueueAfterCommit` jobs;
-- job-owned tries, max-exception, backoff, timeout, retry-until, or
-  fail-on-timeout policy, whether declared by property, method, or Laravel 13
-  queue attribute;
+- job-owned tries, max-exception, backoff, timeout, retry-until or retry-for,
+  crash-counting, or fail-on-timeout policy, whether declared by property,
+  method, or Laravel 13 queue attribute;
 - jobs that explicitly release or fail themselves;
 - `sync`, `null`, custom, and non-clearable queue drivers.
 
