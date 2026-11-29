@@ -10,11 +10,14 @@ use Illuminate\Contracts\Queue\ClearableQueue;
 use Illuminate\Contracts\Queue\Factory as QueueFactory;
 use Illuminate\Contracts\Queue\Queue;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RaceProof\Laravel\Contracts\RaceRunner;
 use RaceProof\Laravel\Data\ParticipantResult;
 use RaceProof\Laravel\Data\QueueSpec;
 use RaceProof\Laravel\Data\RacePlan;
+use RaceProof\Laravel\Data\RequestSpec;
 use RaceProof\Laravel\Exceptions\EnvironmentRejected;
+use RaceProof\Laravel\Exceptions\InvalidRacePlan;
 use RaceProof\Laravel\Exceptions\RaceExecutionFailed;
 use RaceProof\Laravel\Exceptions\RaceProofException;
 use RaceProof\Laravel\Queue\QueueConnectionGuard;
@@ -234,13 +237,181 @@ final class QueueRaceDispatcherTest extends TestCase
         }
     }
 
+    /** @return iterable<string, array{int}> */
+    public static function participantCountsOutsideTheLimits(): iterable
+    {
+        yield 'one' => [1];
+        yield 'one hundred and one' => [101];
+    }
+
+    #[DataProvider('participantCountsOutsideTheLimits')]
+    public function test_participant_counts_outside_2_to_100_are_rejected_before_any_queue_work(int $participants): void
+    {
+        $queue = new DispatcherFakeQueue;
+        $runner = new DispatcherFakeRunner;
+
+        try {
+            $this->runRace($this->dispatcher($queue, $runner), $participants);
+            self::fail('Expected the participant count to be rejected.');
+        } catch (InvalidRacePlan $exception) {
+            self::assertSame('Participants must be between 2 and 100.', $exception->getMessage());
+            self::assertSame(0, $queue->clearCalls);
+            self::assertNull($runner->plan);
+        }
+    }
+
+    public function test_one_hundred_participants_each_get_one_job_with_empty_payload_data(): void
+    {
+        $queue = new DispatcherFakeQueue;
+        $result = $this->runRace($this->dispatcher($queue, new DispatcherFakeRunner), 100);
+
+        self::assertCount(100, $result->participants);
+        self::assertSame(array_fill(0, 100, ''), $queue->pushedData);
+        self::assertSame("raceproof:{$result->runId}:p100", $queue->pushedQueues[99]);
+    }
+
+    public function test_a_disabled_environment_is_rejected_before_any_queue_work(): void
+    {
+        $this->app->make(Config::class)->set('raceproof.enabled', false);
+        $queue = new DispatcherFakeQueue;
+
+        try {
+            $this->runRace($this->dispatcher($queue, new DispatcherFakeRunner, 'redis'));
+            self::fail('Expected the disabled environment to be rejected.');
+        } catch (EnvironmentRejected) {
+            self::assertSame(0, $queue->clearCalls);
+        }
+    }
+
+    public function test_an_unlisted_application_database_is_rejected_even_for_a_redis_queue(): void
+    {
+        $config = $this->app->make(Config::class);
+        $config->set('raceproof.database.require_allowlist', true);
+        $config->set('raceproof.database.allowed_names', ['some_other_database']);
+        $queue = new DispatcherFakeQueue;
+
+        try {
+            $this->runRace($this->dispatcher($queue, new DispatcherFakeRunner, 'redis'));
+            self::fail('Expected the application database to be rejected.');
+        } catch (EnvironmentRejected $exception) {
+            self::assertStringContainsString('is not in RACEPROOF_ALLOWED_DATABASES', $exception->getMessage());
+            self::assertSame(0, $queue->clearCalls);
+        }
+    }
+
+    public function test_a_plan_without_queue_configuration_fails_with_its_own_message(): void
+    {
+        $runner = new DispatcherFakeRunner;
+
+        try {
+            $this->dispatcher(new DispatcherFakeQueue, $runner)->run(
+                participants: 2,
+                queueSpec: new QueueSpec('raceproof_testing'),
+                jobFactory: static fn (string $participantId): DispatcherQueueJob => new DispatcherQueueJob($participantId),
+                planFactory: static fn (QueueSpec $spec): RacePlan => new RacePlan(
+                    runId: str_repeat('a', 32),
+                    participants: 2,
+                    request: new RequestSpec('POST', '/checkout'),
+                ),
+            );
+            self::fail('Expected a plan without queue configuration to fail.');
+        } catch (InvalidRacePlan $exception) {
+            self::assertSame('Queue race plan is missing queue configuration.', $exception->getMessage());
+            self::assertNull($runner->plan);
+        }
+    }
+
+    public function test_a_raceproof_failure_without_cleanup_problems_is_rethrown_unchanged(): void
+    {
+        $failure = new RaceProofException('orchestration failed');
+
+        try {
+            $this->runRace($this->dispatcher(new DispatcherFakeQueue, new DispatcherFakeRunner($failure)));
+            self::fail('Expected the orchestration failure to be rethrown.');
+        } catch (RaceProofException $exception) {
+            self::assertSame($failure, $exception);
+        }
+    }
+
+    public function test_a_foreign_failure_is_wrapped_and_redacted(): void
+    {
+        try {
+            $this->runRace($this->dispatcher(
+                new DispatcherFakeQueue,
+                new DispatcherFakeRunner(new RuntimeException('token=runner-secret')),
+            ));
+            self::fail('Expected the foreign failure to be wrapped.');
+        } catch (RaceProofException $exception) {
+            self::assertSame('Queue race execution failed: token=[REDACTED]', $exception->getMessage());
+            self::assertNull($exception->getPrevious());
+        }
+    }
+
+    public function test_exact_messages_name_the_first_cleanup_failure(): void
+    {
+        try {
+            $this->runRace($this->dispatcher(
+                new DispatcherFakeQueue(failClearOn: 3),
+                new DispatcherFakeRunner(new RaceProofException('token=primary-secret')),
+            ));
+            self::fail('Expected the combined failure.');
+        } catch (RaceProofException $exception) {
+            self::assertSame(
+                'token=[REDACTED] Queue cleanup also failed: token=[REDACTED] clear #3',
+                $exception->getMessage(),
+            );
+        }
+
+        $runner = new DispatcherFakeRunner;
+
+        try {
+            $this->runRace($this->dispatcher(new DispatcherFakeQueue(failClearOn: 3), $runner));
+            self::fail('Expected the cleanup failure after success.');
+        } catch (RaceExecutionFailed $exception) {
+            self::assertStringStartsWith('Run-scoped queue cleanup failed: token=[REDACTED] clear #3
+', $exception->getMessage());
+            self::assertSame($runner->result, $exception->result);
+        }
+    }
+
+    public function test_an_execution_failure_keeps_its_result_when_cleanup_also_fails(): void
+    {
+        $result = new RaceResult(str_repeat('a', 32), 2, []);
+
+        try {
+            $this->runRace($this->dispatcher(
+                new DispatcherFakeQueue(failClearOn: 3),
+                new DispatcherFakeRunner(new RaceExecutionFailed('participants failed', $result)),
+            ));
+            self::fail('Expected the execution failure.');
+        } catch (RaceExecutionFailed $exception) {
+            self::assertSame($result, $exception->result);
+            // The primary message already carries its own failure report.
+            self::assertStringStartsWith('participants failed', $exception->getMessage());
+            self::assertStringContainsString(' Queue cleanup also failed: token=[REDACTED] clear #3
+', $exception->getMessage());
+            self::assertStringNotContainsString('clear #4', $exception->getMessage());
+        }
+    }
+
+    private function runRace(QueueRaceDispatcher $dispatcher, int $participants = 2): RaceResult
+    {
+        return $dispatcher->run(
+            participants: $participants,
+            queueSpec: new QueueSpec('raceproof_testing'),
+            jobFactory: static fn (string $participantId): DispatcherQueueJob => new DispatcherQueueJob($participantId),
+            planFactory: $this->planFactory($participants),
+        );
+    }
+
     private function dispatcher(
         DispatcherFakeQueue $queue,
         DispatcherFakeRunner $runner,
+        string $driver = 'database',
     ): QueueRaceDispatcher {
         $config = $this->app->make(Config::class);
         $config->set('queue.default', 'raceproof_testing');
-        $config->set('queue.connections.raceproof_testing', ['driver' => 'database']);
+        $config->set('queue.connections.raceproof_testing', ['driver' => $driver]);
 
         return new QueueRaceDispatcher(
             environment: $this->app->make(EnvironmentGuard::class),
@@ -257,11 +428,11 @@ final class QueueRaceDispatcherTest extends TestCase
     }
 
     /** @return \Closure(QueueSpec): RacePlan */
-    private function planFactory(): \Closure
+    private function planFactory(int $participants = 2): \Closure
     {
         return static fn (QueueSpec $queue): RacePlan => new RacePlan(
             runId: str_repeat('a', 32),
-            participants: 2,
+            participants: $participants,
             request: null,
             queue: $queue,
         );
@@ -356,6 +527,9 @@ final class DispatcherFakeQueue implements ClearableQueue, Queue
     /** @var list<string> */
     public array $pushedQueues = [];
 
+    /** @var list<mixed> */
+    public array $pushedData = [];
+
     public int $clearCalls = 0;
 
     private string $connectionName = 'raceproof_testing';
@@ -399,6 +573,7 @@ final class DispatcherFakeQueue implements ClearableQueue, Queue
 
         $queue = (string) $queue;
         $this->pushedQueues[] = $queue;
+        $this->pushedData[] = $data;
         $this->jobs[$queue][] = $job;
 
         if ($this->duplicatePush) {
@@ -462,7 +637,7 @@ final class DispatcherFakeQueue implements ClearableQueue, Queue
         $this->clearCalls++;
 
         if ($this->failClearOn !== null && $this->clearCalls >= $this->failClearOn) {
-            throw new RuntimeException('token=cleanup-secret');
+            throw new RuntimeException("token=cleanup-secret clear #{$this->clearCalls}");
         }
 
         $count = $this->size($queue);

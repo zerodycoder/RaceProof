@@ -16,11 +16,13 @@ use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RaceProof\Laravel\Contracts\CoordinatorStore;
 use RaceProof\Laravel\Data\ParticipantContext;
+use RaceProof\Laravel\Data\ParticipantResult;
 use RaceProof\Laravel\Data\QueueSpec;
 use RaceProof\Laravel\Data\RacePlan;
 use RaceProof\Laravel\Exceptions\InvalidRacePlan;
 use RaceProof\Laravel\Queue\QueueConnectionGuard;
 use RaceProof\Laravel\Queue\QueueJobExecutor;
+use RaceProof\Laravel\Results\RaceTimeline;
 
 final class QueueExecutionEdgesTest extends TestCase
 {
@@ -170,7 +172,7 @@ final class QueueExecutionEdgesTest extends TestCase
                 $plan,
                 new ParticipantContext($plan->runId, 'p1'),
             );
-            self::fail('Expected the delete-on-missing policy to be rejected.');
+            self::fail('Expected the job-owned policy to be rejected.');
         } catch (InvalidRacePlan $exception) {
             self::assertStringContainsString('job-owned retry policy', $exception->getMessage());
             self::assertSame(0, $queue->size($queueName));
@@ -181,7 +183,7 @@ final class QueueExecutionEdgesTest extends TestCase
 
     public function test_worker_rejects_a_delete_on_missing_attribute_if_parent_validation_is_bypassed(): void
     {
-        $this->assertWorkerRejectsDeleteOnMissing(QueueEdgeDeleteMissingModelsAttributeJob::class, false);
+        $this->assertWorkerRejectsJobOwnedPolicy(QueueEdgeDeleteMissingModelsAttributeJob::class, false);
     }
 
     /**
@@ -194,7 +196,7 @@ final class QueueExecutionEdgesTest extends TestCase
     public function test_worker_reads_the_delete_on_missing_policy_from_the_class_when_the_payload_omits_it(
         string $jobClass,
     ): void {
-        $this->assertWorkerRejectsDeleteOnMissing($jobClass, true);
+        $this->assertWorkerRejectsJobOwnedPolicy($jobClass, true);
     }
 
     /** @return array<string, array{class-string<ShouldQueue>}> */
@@ -268,6 +270,178 @@ final class QueueExecutionEdgesTest extends TestCase
     }
 
     /** @param class-string $jobClass */
+    /** @return array<string, array{class-string<ShouldQueue>}> */
+    public static function payloadPolicyJobs(): array
+    {
+        return [
+            'backoff' => [QueueEdgeBackoffPolicyJob::class],
+            'fail on timeout' => [QueueEdgeFailOnTimeoutPolicyJob::class],
+        ];
+    }
+
+    /**
+     * These policies reach the worker only through the payload, so the worker
+     * check is the last line of defence when parent validation is bypassed.
+     *
+     * @param  class-string<ShouldQueue>  $jobClass
+     */
+    #[DataProvider('payloadPolicyJobs')]
+    public function test_worker_rejects_payload_policies_if_parent_validation_is_bypassed(string $jobClass): void
+    {
+        $this->assertWorkerRejectsJobOwnedPolicy($jobClass, false);
+    }
+
+    public function test_a_retried_participant_records_its_complete_bounded_evidence(): void
+    {
+        QueueEdgeFailsOnceJob::$attempts = 0;
+        $plan = $this->retryPlan(QueueEdgeFailsOnceJob::class, maxAttempts: 2, backoffSeconds: 0);
+        [$store, $queueName, $result] = $this->runParticipant($plan, new QueueEdgeFailsOnceJob);
+        $events = $store->timeline($plan->runId);
+
+        self::assertTrue($result->successful());
+        self::assertSame(
+            [204, 2, null, null, null, QueueEdgeFailsOnceJob::class, 'raceproof_testing', $queueName],
+            [
+                $result->status,
+                $result->attempts,
+                $result->exceptionClass,
+                $result->exceptionMessage,
+                $result->workerError,
+                $result->jobClass,
+                $result->queueConnection,
+                $result->queueName,
+            ],
+        );
+        self::assertSame([[
+            'connection' => 'raceproof_testing',
+            'queue' => $queueName,
+            'job_class' => QueueEdgeFailsOnceJob::class,
+        ]], $this->eventData($events, 'queue.job_reserved'));
+        self::assertSame([[
+            'connection' => 'raceproof_testing',
+            'queue' => $queueName,
+            'job_class' => QueueEdgeFailsOnceJob::class,
+            'max_attempts' => 2,
+            'backoff_seconds' => 0,
+        ]], $this->eventData($events, 'queue.participant_started'));
+        self::assertSame([
+            ['attempt' => 1, 'job_class' => QueueEdgeFailsOnceJob::class],
+            ['attempt' => 2, 'job_class' => QueueEdgeFailsOnceJob::class],
+        ], $this->eventData($events, 'queue.attempt_started'));
+        self::assertSame([[
+            'attempt' => 1,
+            'exception_class' => \RuntimeException::class,
+            'message' => 'token=[REDACTED]',
+            'released' => true,
+            'failed' => false,
+        ]], $this->eventData($events, 'queue.attempt_failed'));
+        self::assertSame([['attempt' => 2]], $this->eventData($events, 'queue.attempt_completed'));
+        self::assertSame([['outcome' => 'success', 'attempts' => 2]], $this->eventData($events, 'queue.participant_completed'));
+        $store->cleanup($plan->runId);
+    }
+
+    public function test_exhausted_attempts_report_the_redacted_application_exception(): void
+    {
+        $plan = $this->retryPlan(QueueEdgeAlwaysFailsJob::class, maxAttempts: 2, backoffSeconds: 0);
+        [$store, $queueName, $result] = $this->runParticipant($plan, new QueueEdgeAlwaysFailsJob);
+        $events = $store->timeline($plan->runId);
+
+        self::assertFalse($result->successful());
+        self::assertSame(
+            [null, 2, \RuntimeException::class, 'token=[REDACTED]', null],
+            [$result->status, $result->attempts, $result->exceptionClass, $result->exceptionMessage, $result->workerError],
+        );
+        self::assertSame(
+            [[false, true]],
+            array_map(
+                static fn (array $data): array => [$data['released'], $data['failed']],
+                array_slice($this->eventData($events, 'queue.attempt_failed'), 1),
+            ),
+        );
+        self::assertSame([], $this->eventData($events, 'queue.attempt_completed'));
+        self::assertSame(
+            [['outcome' => 'application_exception', 'attempts' => 2]],
+            $this->eventData($events, 'queue.participant_completed'),
+        );
+        self::assertSame(0, $this->queue()->size($queueName));
+        $store->cleanup($plan->runId);
+    }
+
+    public function test_a_backoff_longer_than_the_run_deadline_is_a_worker_error_not_an_application_exception(): void
+    {
+        QueueEdgeFailsOnceJob::$attempts = 0;
+        $plan = $this->retryPlan(QueueEdgeFailsOnceJob::class, maxAttempts: 2, backoffSeconds: 5, runTimeoutMs: 300);
+        [$store, , $result] = $this->runParticipant($plan, new QueueEdgeFailsOnceJob);
+
+        self::assertSame(
+            [null, 1, null, null, 'A released queue job did not become available before the run deadline.'],
+            [$result->status, $result->attempts, $result->exceptionClass, $result->exceptionMessage, $result->workerError],
+        );
+        self::assertSame(
+            [['outcome' => 'worker_error', 'attempts' => 1]],
+            $this->eventData($store->timeline($plan->runId), 'queue.participant_completed'),
+        );
+        $store->cleanup($plan->runId);
+    }
+
+    public function test_a_self_released_job_is_a_worker_error_without_exception_details(): void
+    {
+        $plan = $this->retryPlan(QueueEdgeSelfReleaseJob::class, maxAttempts: 2, backoffSeconds: 0);
+        [$store, , $result] = $this->runParticipant($plan, new QueueEdgeSelfReleaseJob);
+
+        self::assertSame(
+            [null, 1, null, null, 'Queue jobs must not release themselves during a queue race.'],
+            [$result->status, $result->attempts, $result->exceptionClass, $result->exceptionMessage, $result->workerError],
+        );
+        self::assertSame(
+            [['outcome' => 'worker_error', 'attempts' => 1]],
+            $this->eventData($store->timeline($plan->runId), 'queue.participant_completed'),
+        );
+        $store->cleanup($plan->runId);
+    }
+
+    /**
+     * @param  class-string<ShouldQueue>  $jobClass
+     */
+    private function retryPlan(string $jobClass, int $maxAttempts, int $backoffSeconds, int $runTimeoutMs = 15_000): RacePlan
+    {
+        return new RacePlan(
+            runId: bin2hex(random_bytes(16)),
+            participants: 2,
+            request: null,
+            spawnTimeoutMs: 1_000,
+            runTimeoutMs: $runTimeoutMs,
+            pollIntervalMs: 1,
+            queue: new QueueSpec(
+                connection: 'raceproof_testing',
+                maxAttempts: $maxAttempts,
+                backoffSeconds: $backoffSeconds,
+                jobClasses: ['p1' => $jobClass, 'p2' => $jobClass],
+            ),
+        );
+    }
+
+    /** @return array{CoordinatorStore, string, ParticipantResult} */
+    private function runParticipant(RacePlan $plan, object $job): array
+    {
+        $store = $this->app->make(CoordinatorStore::class);
+        $store->createRun($plan);
+        $queueName = $plan->queue?->queueFor($plan->runId, 'p1');
+        self::assertNotNull($queueName);
+        $this->queue()->push($job, '', $queueName);
+        $executor = $this->app->make(QueueJobExecutor::class);
+        $context = new ParticipantContext($plan->runId, 'p1');
+        $executor->prepare($plan, $context);
+
+        return [$store, $queueName, $executor->execute($plan, $context)];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function eventData(RaceTimeline $timeline, string $type): array
+    {
+        return array_map(static fn ($event): array => $event->data, $timeline->ofType($type));
+    }
+
     private function plan(string $jobClass, int $spawnTimeoutMs = 100): RacePlan
     {
         return new RacePlan(
@@ -292,7 +466,7 @@ final class QueueExecutionEdgesTest extends TestCase
     }
 
     /** @param class-string<ShouldQueue> $jobClass */
-    private function assertWorkerRejectsDeleteOnMissing(string $jobClass, bool $withoutPayloadKey): void
+    private function assertWorkerRejectsJobOwnedPolicy(string $jobClass, bool $withoutPayloadKey): void
     {
         $plan = $this->plan($jobClass);
         $store = $this->app->make(CoordinatorStore::class);
@@ -311,7 +485,7 @@ final class QueueExecutionEdgesTest extends TestCase
                 $plan,
                 new ParticipantContext($plan->runId, 'p1'),
             );
-            self::fail('Expected the delete-on-missing policy to be rejected.');
+            self::fail('Expected the job-owned policy to be rejected.');
         } catch (InvalidRacePlan $exception) {
             self::assertStringContainsString('job-owned retry policy', $exception->getMessage());
             self::assertSame(0, $this->queue()->size($queueName));
@@ -397,4 +571,46 @@ final class QueueEdgeSelfReleaseJob implements ShouldQueue
     {
         $this->release();
     }
+}
+
+final class QueueEdgeFailsOnceJob implements ShouldQueue
+{
+    use Queueable;
+
+    public static int $attempts = 0;
+
+    public function handle(): void
+    {
+        if (++self::$attempts === 1) {
+            throw new \RuntimeException('token=first-attempt-secret');
+        }
+    }
+}
+
+final class QueueEdgeAlwaysFailsJob implements ShouldQueue
+{
+    use Queueable;
+
+    public function handle(): void
+    {
+        throw new \RuntimeException('token=every-attempt-secret');
+    }
+}
+
+final class QueueEdgeBackoffPolicyJob implements ShouldQueue
+{
+    use Queueable;
+
+    public int $backoff = 3;
+
+    public function handle(): void {}
+}
+
+final class QueueEdgeFailOnTimeoutPolicyJob implements ShouldQueue
+{
+    use Queueable;
+
+    public bool $failOnTimeout = true;
+
+    public function handle(): void {}
 }
