@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Allowed `symfony/process` 8 so `raceproof/laravel` installs into a fresh
+  Laravel 13 application on PHP 8.4 or newer, where the documented
+  `composer require` previously failed against the skeleton's locked Symfony
+  Process 8.
+- Added a fresh-skeleton CI job that creates the newest Laravel 13 application
+  on PHP 8.3 and 8.5, installs both packages with the documented constraints and
+  without `--with-all-dependencies`, and runs the five-minute guide's broken and
+  fixed overselling races.
+- Counted race-result assertions for PHPUnit and Pest, so a test that only
+  asserts on the race is no longer reported as risky and passes under
+  `failOnRisky`. Generated PHPUnit race tests no longer need
+  `addToAssertionCount()`.
+- Removed an unreachable `false` check on `SplFileObject::fgets()` in the file
+  coordinator timeline reader that newer PHPStan releases reject.
 - Added an opt-in authenticated remote worker transport with static agent
   routing, HMAC-signed expiring controls, atomic replay protection, bounded
   capacity/liveness/shutdown/output state, Redis-aligned participant timing,

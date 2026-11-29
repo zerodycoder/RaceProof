@@ -15,6 +15,12 @@ The package constraints are PHP `^8.2` and Laravel components
 | 8.2 | 12 | 10 | Oldest supported edge |
 | 8.5 | 13 | 11 | Newest supported edge |
 
+Worker processes run through `symfony/process` `^7.2 || ^8.0`. A separate
+fresh-skeleton job creates the newest Laravel 13 application on PHP 8.3 and
+8.5, installs both packages with the documented constraints, and runs the
+five-minute guide. Its PHP 8.3 run resolves Symfony Process 7 and its PHP 8.5
+run Symfony Process 8; the job fails if that split stops holding.
+
 Compatible intermediate PHP patch/minor versions and Composer-resolvable
 cross-pairs are in support scope, but the two rows above are the continuously
 verified evidence. A reported defect on another resolvable pair must include a

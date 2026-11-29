@@ -12,6 +12,11 @@ and Pest because both boot Laravel and call the package normally.
   processes, not parent-only `config()->set()` calls;
 - assert response distribution and the final database invariant.
 
+Each `assert*()` call on a race result counts as one assertion for PHPUnit and
+Pest, so a test that asserts only on the race is not reported as risky. A
+failing one throws `RaceAssertionFailed` with the run's failure report,
+which the runner shows as an error rather than a failure.
+
 ## PHPUnit
 
 Generate a safe starting point with a real URI and no placeholder passing

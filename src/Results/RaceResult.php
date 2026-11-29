@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace RaceProof\Laravel\Results;
 
 use JsonSerializable;
+use PHPUnit\Framework\Assert;
+use PHPUnit\Framework\Constraint\IsTrue;
+use PHPUnit\Framework\ExpectationFailedException;
 use RaceProof\Laravel\Contracts\Reporter;
 use RaceProof\Laravel\Data\ParticipantResult;
 use RaceProof\Laravel\Exceptions\RaceAssertionFailed;
@@ -286,8 +289,30 @@ final readonly class RaceResult implements JsonSerializable
 
     private function assert(bool $condition, string $message): void
     {
+        self::recordAssertion($condition);
+
         if (! $condition) {
             throw new RaceAssertionFailed($message."\n\n".$this->failureReport());
+        }
+    }
+
+    /**
+     * Records the assertion with PHPUnit, and Pest on top of it, so a test that
+     * only asserts on the race is not reported as risky. RaceProof keeps its own
+     * failure type and report, so PHPUnit's failure is discarded here and the
+     * caller throws RaceAssertionFailed instead. Outside a loaded test runner
+     * this is a no-op: PHPUnit is never autoloaded from here.
+     */
+    private static function recordAssertion(bool $condition): void
+    {
+        if (! class_exists(Assert::class, false)) {
+            return;
+        }
+
+        try {
+            Assert::assertThat($condition, new IsTrue);
+        } catch (ExpectationFailedException) {
+            // The caller reports this failure as RaceAssertionFailed.
         }
     }
 }

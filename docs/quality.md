@@ -14,6 +14,8 @@ Every pull request must pass:
 - PHPStan at level max;
 - strict Composer validation and locked dependency audit;
 - isolated Laravel consumer installation and acceptance;
+- documented installation into a fresh Laravel 13 skeleton on PHP 8.3 and 8.5
+  plus the five-minute guide's broken and fixed races;
 - a real single-node Redis coordinator contract plus an independent
   multi-process consumer using that backend;
 - an authenticated remote-control contract plus the same consumer race through
@@ -104,10 +106,11 @@ transport, and retains agent logs, Doctor JSON, and JUnit evidence for 30 days.
 This proves the bounded Ubuntu/single-node topology only.
 
 The final `release-audit` CI job depends on every PHP/Laravel, coverage,
-targeted-mutation, Linux/macOS/Windows consumer, Redis, release-dry-run, MySQL,
-and PostgreSQL job. It validates pinned workflow actions, policy presence, the
-exact supported matrix, named tests for mutation-risk hotspots, package
-evidence, and honest external blockers, then uploads machine-readable evidence.
+targeted-mutation, Linux/macOS/Windows consumer, fresh-skeleton, Redis,
+release-dry-run, MySQL, and PostgreSQL job. It validates pinned workflow
+actions, policy presence, the exact supported matrix, named tests for
+mutation-risk hotspots, package evidence, and honest external blockers, then
+uploads machine-readable evidence.
 See [the pre-release audit](release-audit.md).
 
 `composer release:gate` is stricter and is invoked automatically for stable
