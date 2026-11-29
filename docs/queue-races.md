@@ -47,7 +47,15 @@ Omitting the `connection` argument resolves Laravel's configured
 resolved default must still be a supported disposable connection.
 
 For the database driver, commit the `jobs` migration before the race and use a
-disposable database visible to every worker. For Redis, use a dedicated
+disposable database visible to every worker. Prefer MySQL, PostgreSQL, or Redis
+when jobs retry. Laravel releases a retried job with a read-then-write
+transaction, and in SQLite's default deferred mode that transaction fails at
+once with "database is locked" when another worker committed first, ignoring
+`busy_timeout`. The job then stays reserved until `retry_after` and its
+participant can hit the run timeout. On PHP 8.4 or newer, set
+`'transaction_mode' => 'IMMEDIATE'` on the SQLite queue connection; older PHP
+versions always use deferred SQLite transactions, so keep `retry_after` well
+below the run timeout there. For Redis, use a dedicated
 single-node test connection with restricted credentials. The queue backend and
 RaceProof coordinator are configured independently; either file or Redis
 coordination can drive a supported queue race.

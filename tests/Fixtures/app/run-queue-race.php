@@ -6,6 +6,7 @@ use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use RaceProof\Laravel\Contracts\CoordinatorStore;
 use RaceProof\Laravel\Tests\Fixtures\Jobs\CheckpointedQueueJob;
 use RaceProof\Laravel\Tests\Fixtures\Jobs\ExhaustedQueueJob;
 use RaceProof\Laravel\Tests\Fixtures\Jobs\RetryOnceQueueJob;
@@ -101,7 +102,25 @@ $exhausted = race()
     ->queueAttempts(2)
     ->run();
 
+// Every checkpointed and retried participant must succeed. When one does not,
+// keep that run's retained timeline as evidence of where it stopped.
+$timelines = [];
+
+foreach (['checkpointed' => $checkpointed, 'retried' => $retried] as $name => $result) {
+    foreach ($result->participants as $participant) {
+        if ($participant->status !== 204) {
+            $timelines[$name] = array_map(
+                static fn ($event): array => [$event->type, $event->participantId, $event->data],
+                app(CoordinatorStore::class)->timeline($result->runId)->events,
+            );
+
+            break;
+        }
+    }
+}
+
 echo json_encode([
+    'timelines' => $timelines,
     'checkpointed' => $checkpointed,
     'retried' => $retried,
     'exhausted' => $exhausted,
