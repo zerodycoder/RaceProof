@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [1.0.0-beta.3] - 2026-12-01
+
 - Added bounded Laravel database/Redis queue race orchestration with one
   run-scoped queue and distinct `ShouldQueue` job per participant, native worker
   execution and retries, fail-closed job/connection validation, exact cleanup,

@@ -21,14 +21,14 @@
             "options": {
                 "symlink": true,
                 "versions": {
-                    "raceproof/runtime": "1.0.0-beta.2"
+                    "raceproof/runtime": "1.0.0-beta.3"
                 }
             }
         }
     ],
     "require": {
         "php": "^8.2",
-        "raceproof/runtime": "^1.0.0-beta.2@beta",
+        "raceproof/runtime": "^1.0.0-beta.3@beta",
         "illuminate/auth": "^12.0 || ^13.0",
         "illuminate/console": "^12.0 || ^13.0",
         "illuminate/database": "^12.0 || ^13.0",

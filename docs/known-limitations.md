@@ -5,8 +5,8 @@ promises and must not be overstated in release material.
 
 ## Distribution and evidence status
 
-- Signed `v1.0.0-beta.1` releases exist for both packages on GitHub and
-  Packagist, with verified checksums, provenance, attestations, source
+- Signed `v1.0.0-beta.1` through `v1.0.0-beta.3` releases exist for both
+  packages on GitHub and Packagist, with verified checksums, provenance, attestations, source
   references, and clean installation.
 - The generated runtime repository is a public subtree split. The main RaceProof
   repository remains its only source of truth.

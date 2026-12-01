@@ -2,15 +2,15 @@
 
 ## Supported versions
 
-RaceProof is pre-release software. Signed `v1.0.0-beta.1` source/runtime tags
-and Packagist packages are public, but the beta is not a separately maintained
+RaceProof is pre-release software. Signed `v1.0.0-beta.1` through
+`v1.0.0-beta.3` source/runtime tags and Packagist packages are public, but the beta is not a separately maintained
 stable support line. Before v1, fixes target the latest commit on `main` on a
 best-effort basis with no response-time SLA.
 
 | Line | Security fixes |
 | --- | --- |
 | Latest commit on `main` | Supported |
-| `v1.0.0-beta.1` | Published prerelease; not maintained as a separate line |
+| `v1.0.0-beta.1` to `v1.0.0-beta.3` | Published prereleases; not maintained as a separate line |
 | Older commits and prereleases | Unsupported |
 | Stable v1 | Not published |
 

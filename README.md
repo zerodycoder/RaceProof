@@ -21,8 +21,8 @@ It is built for the failures that ordinary feature tests rarely reproduce:
 overselling the final unit, redeeming one coupon twice, losing wallet updates,
 accepting an expired quote, uniqueness races, deadlocks, and lock timeouts.
 
-> **Release status:** [`v1.0.0-beta.1`](https://github.com/zerodycoder/RaceProof/releases/tag/v1.0.0-beta.1)
-> is available for both Composer packages. It is a signed prerelease with
+> **Release status:** [`v1.0.0-beta.3`](https://github.com/zerodycoder/RaceProof/releases/tag/v1.0.0-beta.3)
+> is the latest release of both Composer packages. It is a signed prerelease with
 > checksums, provenance, GitHub attestations, and a verified clean Packagist
 > install; stable `1.0.0` remains gated by public beta evidence.
 
@@ -117,8 +117,8 @@ configuration and safety contract.
 ## Install
 
 ```bash
-composer require raceproof/runtime:^1.0.0-beta.2@beta
-composer require raceproof/laravel:^1.0.0-beta.2@beta --dev
+composer require raceproof/runtime:^1.0.0-beta.3@beta
+composer require raceproof/laravel:^1.0.0-beta.3@beta --dev
 
 php artisan raceproof:install
 php artisan raceproof:doctor --self-test
