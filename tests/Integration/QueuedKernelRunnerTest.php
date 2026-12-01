@@ -28,25 +28,25 @@ final class QueuedKernelRunnerTest extends TestCase
         self::assertSame([], $evidence['exhausted']['statuses'], $context);
 
         foreach ($evidence['checkpointed']['participants'] as $participant) {
-            self::assertSame('queue', $participant['execution']);
-            self::assertSame(1, $participant['attempts']);
-            self::assertNull($participant['worker_error']);
-            self::assertNull($participant['exception_class']);
+            self::assertSame('queue', $participant['execution'], $context);
+            self::assertSame(1, $participant['attempts'], $context);
+            self::assertNull($participant['worker_error'], $context);
+            self::assertNull($participant['exception_class'], $context);
         }
 
         foreach ($evidence['retried']['participants'] as $participant) {
-            self::assertSame('queue', $participant['execution']);
-            self::assertSame(2, $participant['attempts']);
-            self::assertNull($participant['worker_error']);
-            self::assertNull($participant['exception_class']);
+            self::assertSame('queue', $participant['execution'], $context);
+            self::assertSame(2, $participant['attempts'], $context);
+            self::assertNull($participant['worker_error'], $context);
+            self::assertNull($participant['exception_class'], $context);
         }
 
         foreach ($evidence['exhausted']['participants'] as $participant) {
-            self::assertSame('queue', $participant['execution']);
-            self::assertSame(2, $participant['attempts']);
-            self::assertNull($participant['worker_error']);
-            self::assertSame(\RuntimeException::class, $participant['exception_class']);
-            self::assertStringContainsString('Expected exhausted queue job failure.', $participant['exception_message']);
+            self::assertSame('queue', $participant['execution'], $context);
+            self::assertSame(2, $participant['attempts'], $context);
+            self::assertNull($participant['worker_error'], $context);
+            self::assertSame(\RuntimeException::class, $participant['exception_class'], $context);
+            self::assertStringContainsString('Expected exhausted queue job failure.', $participant['exception_message'], $context);
         }
 
         $checkpointEvents = array_column($evidence['checkpointed']['timeline']['events'], 'type');

@@ -52,10 +52,10 @@ when jobs retry. Laravel releases a retried job with a read-then-write
 transaction, and in SQLite's default deferred mode that transaction fails at
 once with "database is locked" when another worker committed first, ignoring
 `busy_timeout`. The job then stays reserved until `retry_after` and its
-participant can hit the run timeout. On PHP 8.4 or newer, set
-`'transaction_mode' => 'IMMEDIATE'` on the SQLite queue connection; older PHP
-versions always use deferred SQLite transactions, so keep `retry_after` well
-below the run timeout there. For Redis, use a dedicated
+participant can hit the run timeout, or a database error replaces the job's own
+exception. On PHP 8.4 or newer, set `'transaction_mode' => 'IMMEDIATE'` on the
+SQLite queue connection. Older PHP versions always start deferred SQLite
+transactions, so use a server database or Redis for queue races there. For Redis, use a dedicated
 single-node test connection with restricted credentials. The queue backend and
 RaceProof coordinator are configured independently; either file or Redis
 coordination can drive a supported queue race.
