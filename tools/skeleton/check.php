@@ -14,14 +14,54 @@ use RaceProof\ReleaseTools\Release;
 require __DIR__.'/../release/Release.php';
 
 const SKELETON_OVERLAY = [
+    'app/Jobs/RedeemCoupon.php',
+    'app/Jobs/RedeemCouponBroken.php',
+    'app/Models/Coupon.php',
+    'app/Models/CouponRedemption.php',
     'database/migrations/2026_01_01_000000_create_overselling_tables.php',
+    'database/migrations/2026_01_02_000000_create_coupon_tables.php',
+    'tests/Feature/CouponQueueRaceTest.php',
     'tests/Feature/OversellingRaceTest.php',
 ];
 
-const SKELETON_TESTS = [
+/** Five-minute guide races; they run on every supported PHP version. */
+const SKELETON_HTTP_TESTS = [
     'test_the_atomic_claim_prevents_overselling',
     'test_the_broken_endpoint_oversells_the_final_unit',
 ];
+
+/** Queue race guide races; SQLite queue races need immediate transactions (PHP 8.4+). */
+const SKELETON_QUEUE_TESTS = [
+    'test_the_atomic_claim_redeems_the_coupon_once',
+    'test_the_broken_job_redeems_the_coupon_three_times',
+];
+
+const SKELETON_QUEUE_CONNECTION = <<<'PHP'
+
+        'raceproof_queue' => [
+            'driver' => 'sqlite',
+            'database' => env('RACEPROOF_QUEUE_DATABASE'),
+            'prefix' => '',
+            'foreign_key_constraints' => true,
+            'busy_timeout' => 10000,
+            'journal_mode' => 'WAL',
+            'transaction_mode' => 'IMMEDIATE',
+        ],
+
+PHP;
+
+const SKELETON_QUEUE = <<<'PHP'
+
+        'raceproof_database' => [
+            'driver' => 'database',
+            'connection' => 'raceproof_queue',
+            'table' => 'jobs',
+            'queue' => 'default',
+            'retry_after' => 30,
+            'after_commit' => false,
+        ],
+
+PHP;
 
 $root = dirname(__DIR__, 2);
 $skeleton = $root.'/build/skeleton';
@@ -161,6 +201,10 @@ function skeletonConfigure(string $root, string $skeleton): void
         skeletonCopy($root.'/tests/SkeletonApp/'.$relative, $skeleton.'/'.$relative);
     }
 
+    // The queue race guide uses a dedicated queue database and connection.
+    skeletonInsertConnection($skeleton.'/config/database.php', SKELETON_QUEUE_CONNECTION);
+    skeletonInsertConnection($skeleton.'/config/queue.php', SKELETON_QUEUE);
+
     // RaceProof workers are separate processes, so they cannot share the
     // skeleton's default in-memory test database.
     $phpunitPath = $skeleton.'/phpunit.xml';
@@ -187,12 +231,16 @@ function skeletonConfigure(string $root, string $skeleton): void
     }
 
     $database = $databaseDirectory.DIRECTORY_SEPARATOR.'raceproof_test.sqlite';
+    $queueDatabase = $databaseDirectory.DIRECTORY_SEPARATOR.'raceproof_queue.sqlite';
 
-    if (str_contains($database, "'") || str_contains($database, ',')) {
-        throw new RuntimeException("The disposable database path cannot be written to .env.testing safely: {$database}");
+    foreach ([$database, $queueDatabase] as $path) {
+        if (str_contains($path, "'") || str_contains($path, ',')) {
+            throw new RuntimeException("The disposable database path cannot be written to .env.testing safely: {$path}");
+        }
+
+        skeletonWrite($path, '');
     }
 
-    skeletonWrite($database, '');
     skeletonWrite($skeleton.'/.env.testing', implode("\n", [
         'APP_NAME=Laravel',
         'APP_ENV=testing',
@@ -200,9 +248,10 @@ function skeletonConfigure(string $root, string $skeleton): void
         'APP_DEBUG=true',
         'DB_CONNECTION=sqlite',
         "DB_DATABASE='{$database}'",
+        "RACEPROOF_QUEUE_DATABASE='{$queueDatabase}'",
         'RACEPROOF_ENABLED=true',
         'RACEPROOF_REQUIRE_DATABASE_ALLOWLIST=true',
-        "RACEPROOF_ALLOWED_DATABASES='{$database}'",
+        "RACEPROOF_ALLOWED_DATABASES='{$database},{$queueDatabase}'",
     ])."\n");
 
     echo "Configured the fresh skeleton to require raceproof/runtime and raceproof/laravel {$constraint} from this checkout.\n";
@@ -243,7 +292,8 @@ function skeletonVerify(string $root, string $skeleton): void
 
     $xpath = new DOMXPath($document);
     $cases = $xpath->query('//testcase');
-    $names = [];
+    $passed = [];
+    $skipped = [];
 
     if ($cases === false) {
         throw new RuntimeException('The skeleton JUnit report cannot be queried.');
@@ -254,32 +304,69 @@ function skeletonVerify(string $root, string $skeleton): void
             continue;
         }
 
-        $problems = $xpath->query('failure|error|skipped', $case);
+        $name = $case->getAttribute('name');
+        $failures = $xpath->query('failure|error', $case);
+        $skips = $xpath->query('skipped', $case);
 
-        if ($problems === false || $problems->length !== 0) {
-            throw new RuntimeException("Skeleton test {$case->getAttribute('name')} did not pass.");
+        if ($failures === false || $skips === false || $failures->length !== 0) {
+            throw new RuntimeException("Skeleton test {$name} did not pass.");
+        }
+
+        if ($skips->length !== 0) {
+            $skipped[] = $name;
+
+            continue;
         }
 
         // Race assertions must reach PHPUnit's counter, or race-only tests are risky.
         if ((int) $case->getAttribute('assertions') < 1) {
-            throw new RuntimeException("Skeleton test {$case->getAttribute('name')} recorded no assertions.");
+            throw new RuntimeException("Skeleton test {$name} recorded no assertions.");
         }
 
-        $names[] = $case->getAttribute('name');
+        $passed[] = $name;
     }
 
-    sort($names);
+    sort($passed);
+    sort($skipped);
+    $queueRaces = PHP_VERSION_ID >= 80400;
+    $expectedPassed = $queueRaces ? [...SKELETON_QUEUE_TESTS, ...SKELETON_HTTP_TESTS] : SKELETON_HTTP_TESTS;
+    sort($expectedPassed);
+    $expectedSkipped = $queueRaces ? [] : SKELETON_QUEUE_TESTS;
 
-    if ($names !== SKELETON_TESTS) {
-        throw new RuntimeException('The skeleton ran unexpected tests: '.implode(', ', $names).'.');
+    if ($passed !== $expectedPassed || $skipped !== $expectedSkipped) {
+        throw new RuntimeException(sprintf(
+            'The skeleton ran unexpected tests: passed [%s], skipped [%s].',
+            implode(', ', $passed),
+            implode(', ', $skipped),
+        ));
     }
 
     echo sprintf(
-        "Fresh Laravel %s skeleton on PHP %s resolved symfony/process %s and passed both five-minute guide races.\n",
+        "Fresh Laravel %s skeleton on PHP %s resolved symfony/process %s and passed the five-minute guide races%s.\n",
         $framework,
         PHP_VERSION,
         $process,
+        $queueRaces ? ' and the queue race guide races' : '; the queue race guide races need PHP 8.4+ and were skipped',
     );
+}
+
+/** Adds a named connection at the top of a fresh skeleton config file's `connections` array. */
+function skeletonInsertConnection(string $path, string $connection): void
+{
+    $pattern = "/^    'connections' => \\[\\R/m";
+    $contents = skeletonRead($path);
+
+    if (preg_match_all($pattern, $contents) !== 1) {
+        throw new RuntimeException("The fresh skeleton {$path} no longer has the expected connections array.");
+    }
+
+    $updated = preg_replace_callback($pattern, static fn (array $match): string => $match[0].$connection, $contents, 1);
+
+    if (! is_string($updated)) {
+        throw new RuntimeException("Unable to add a connection to {$path}.");
+    }
+
+    skeletonWrite($path, $updated);
 }
 
 function skeletonCheckoutVersion(string $root): string

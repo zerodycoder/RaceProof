@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Rewrote the queue race guide example as a broken and a fixed coupon job. The
+  previous invariant counted redeemed coupons on a single row, so it passed even
+  when every job redeemed the coupon; the guide now counts redemption records
+  (three for the broken job, one for the fixed job).
+- The fresh-skeleton check also runs the queue race guide's broken and fixed
+  races on PHP 8.4 or newer, against a separate SQLite queue database.
+
 ## [1.0.0-beta.3] - 2026-12-01
 
 - Added bounded Laravel database/Redis queue race orchestration with one

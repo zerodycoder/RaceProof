@@ -66,13 +66,19 @@ allowlist checks to that queue database before resolving the queue backend.
 Include both disposable database names in `RACEPROOF_ALLOWED_DATABASES` when
 they are intentionally separate.
 
-## Define a checkpointed job
+## Expose the stale read
+
+The broken job reads the coupon, waits at a checkpoint, and decides from what
+it read. `CouponRedemption` records every redemption, so the invariant counts
+real outcomes instead of a column that any winner overwrites.
 
 ```php
+use App\Models\Coupon;
+use App\Models\CouponRedemption;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
-final class RedeemCoupon implements ShouldQueue
+final class RedeemCouponBroken implements ShouldQueue
 {
     use Queueable;
 
@@ -85,12 +91,17 @@ final class RedeemCoupon implements ShouldQueue
     {
         $coupon = Coupon::query()->findOrFail($this->couponId);
 
-        race_point('coupon-claim');
+        race_point('coupon-read');
 
-        Coupon::query()
-            ->whereKey($coupon->getKey())
-            ->whereNull('redeemed_by')
-            ->update(['redeemed_by' => $this->userId]);
+        if ($coupon->redeemed_by !== null) {
+            return;
+        }
+
+        $coupon->update(['redeemed_by' => $this->userId]);
+        CouponRedemption::query()->create([
+            'coupon_id' => $coupon->getKey(),
+            'user_id' => $this->userId,
+        ]);
     }
 }
 ```
@@ -100,7 +111,77 @@ inside its validated worker process and invokes the job through Laravel's
 `Worker::process()` path, so middleware, dependency injection, events, exception
 handling, deletion, and native retry bookkeeping remain in effect.
 
-## Run the race
+Release every participant after all of them have read the coupon:
+
+```php
+$result = race()
+    ->participants(3)
+    ->queue(
+        fn (string $participantId) => new RedeemCouponBroken(
+            couponId: $coupon->getKey(),
+            userId: 100 + (int) substr($participantId, 1),
+        ),
+        connection: 'raceproof_database',
+    )
+    ->releaseWhenAllReach('coupon-read')
+    ->run();
+
+$result
+    ->assertAllFinished()
+    ->assertNoWorkerFailures()
+    ->assertNoTimeouts()
+    ->assertStatusCount(204, 3)
+    ->assertInvariant(
+        fn () => CouponRedemption::query()->where('coupon_id', $coupon->getKey())->count() === 3,
+        'The controlled schedule must expose the triple redemption.',
+    );
+```
+
+This is a passing reproduction of a bug, not the desired product behavior.
+
+## Make the claim atomic
+
+Replace the stale decision with one conditional write, and record the
+redemption only when that write claimed the coupon:
+
+```php
+use App\Models\Coupon;
+use App\Models\CouponRedemption;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
+
+final class RedeemCoupon implements ShouldQueue
+{
+    use Queueable;
+
+    public function __construct(
+        public int $couponId,
+        public int $userId,
+    ) {}
+
+    public function handle(): void
+    {
+        race_point('coupon-claim');
+
+        DB::transaction(function (): void {
+            $claimed = Coupon::query()
+                ->whereKey($this->couponId)
+                ->whereNull('redeemed_by')
+                ->update(['redeemed_by' => $this->userId]);
+
+            if ($claimed === 1) {
+                CouponRedemption::query()->create([
+                    'coupon_id' => $this->couponId,
+                    'user_id' => $this->userId,
+                ]);
+            }
+        });
+    }
+}
+```
+
+Reset the same committed seed data and run the fixed job:
 
 ```php
 $result = race()
@@ -122,13 +203,14 @@ $result
     ->assertNoTimeouts()
     ->assertStatusCount(204, 3)
     ->assertInvariant(
-        fn () => Coupon::query()
-            ->whereKey($coupon->getKey())
-            ->whereNotNull('redeemed_by')
-            ->count() === 1,
-        'Exactly one queued job may claim the coupon.',
+        fn () => CouponRedemption::query()->where('coupon_id', $coupon->getKey())->count() === 1,
+        'Exactly one queued job may redeem the coupon.',
     );
 ```
+
+Every job still completes with status `204`: losing the claim is a normal
+outcome, not an exception. `composer skeleton:check` runs both races in a fresh
+Laravel application on PHP 8.4 or newer.
 
 The factory runs in the parent only and receives `p1` through `pN`. It must
 return a new object implementing `ShouldQueue` for every participant. Closures
