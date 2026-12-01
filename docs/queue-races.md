@@ -167,7 +167,11 @@ Queue participant evidence adds:
 - the expected job class;
 - the configured connection name;
 - the run-scoped queue name;
-- reservation, attempt, completion, exception, and cleanup timeline events.
+- reservation, attempt, completion, exception, and cleanup timeline events;
+- a `queue.reservation_timed_out` event when a participant stops waiting for
+  its job, with the attempts so far, the poll count, how many reservations
+  failed, the last redacted reservation error, and the run-scoped queue's total,
+  pending, delayed, and reserved job counts where the driver reports them.
 
 Successful jobs use synthetic status `204`, allowing existing result assertions
 and reporters to remain compatible. Exhausted application exceptions retain

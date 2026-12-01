@@ -104,6 +104,37 @@ final class QueueExecutionEdgesTest extends TestCase
             self::fail('Expected a missing queue job to be rejected.');
         } catch (InvalidRacePlan $exception) {
             self::assertStringContainsString('No queued job', $exception->getMessage());
+            $timeout = $this->reservationTimeout($store->timeline($plan->runId));
+            self::assertGreaterThanOrEqual(1, $timeout['polls']);
+            self::assertSame(
+                ['attempts' => 0, 'pop_failures' => 0, 'last_pop_failure' => null, 'queue_jobs' => 0, 'pending_jobs' => 0, 'delayed_jobs' => 0, 'reserved_jobs' => 0],
+                array_diff_key($timeout, ['polls' => true]),
+            );
+        } finally {
+            $store->cleanup($plan->runId);
+        }
+    }
+
+    public function test_failing_reservations_are_counted_and_redacted_in_the_timeout_evidence(): void
+    {
+        $plan = $this->plan(QueueEdgeSuccessJob::class, spawnTimeoutMs: 5);
+        $store = $this->app->make(CoordinatorStore::class);
+        $store->createRun($plan);
+        Schema::drop('jobs');
+
+        try {
+            $this->app->make(QueueJobExecutor::class)->prepare($plan, new ParticipantContext($plan->runId, 'p1'));
+            self::fail('Expected the failing reservation to be rethrown.');
+        } catch (\Throwable $exception) {
+            self::assertStringContainsString('no such table', $exception->getMessage());
+            $timeout = $this->reservationTimeout($store->timeline($plan->runId));
+            self::assertSame($timeout['polls'], $timeout['pop_failures']);
+            self::assertIsString($timeout['last_pop_failure']);
+            self::assertStringContainsString('no such table', $timeout['last_pop_failure']);
+            self::assertSame(
+                [null, null, null, null],
+                [$timeout['queue_jobs'], $timeout['pending_jobs'], $timeout['delayed_jobs'], $timeout['reserved_jobs']],
+            );
         } finally {
             $store->cleanup($plan->runId);
         }
@@ -381,6 +412,10 @@ final class QueueExecutionEdgesTest extends TestCase
             [['outcome' => 'worker_error', 'attempts' => 1]],
             $this->eventData($store->timeline($plan->runId), 'queue.participant_completed'),
         );
+        self::assertSame(
+            ['attempts' => 1, 'pop_failures' => 0, 'last_pop_failure' => null, 'queue_jobs' => 1, 'pending_jobs' => 0, 'delayed_jobs' => 1, 'reserved_jobs' => 0],
+            array_diff_key($this->reservationTimeout($store->timeline($plan->runId)), ['polls' => true]),
+        );
         $store->cleanup($plan->runId);
     }
 
@@ -434,6 +469,15 @@ final class QueueExecutionEdgesTest extends TestCase
         $executor->prepare($plan, $context);
 
         return [$store, $queueName, $executor->execute($plan, $context)];
+    }
+
+    /** @return array<string, mixed> */
+    private function reservationTimeout(RaceTimeline $timeline): array
+    {
+        $events = $this->eventData($timeline, 'queue.reservation_timed_out');
+        self::assertCount(1, $events);
+
+        return $events[0];
     }
 
     /** @return list<array<string, mixed>> */
