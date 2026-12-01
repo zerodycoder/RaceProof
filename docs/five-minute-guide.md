@@ -7,15 +7,15 @@ regular integration suite and by MySQL/PostgreSQL CI.
 
 ## 1. Install and enable
 
-Signed prerelease `v1.0.0-beta.1` is available from Packagist. The commands
+Signed prerelease `v1.0.0-beta.3` is available from Packagist. The commands
 below install the published runtime and Laravel packages.
 
 Keep the orchestrator out of production dependencies. Install the tiny runtime
 only when application code contains `race_point()` calls:
 
 ```bash
-composer require raceproof/runtime:^1.0.0-beta.2@beta
-composer require raceproof/laravel:^1.0.0-beta.2@beta --dev
+composer require raceproof/runtime:^1.0.0-beta.3@beta
+composer require raceproof/laravel:^1.0.0-beta.3@beta --dev
 php artisan raceproof:install
 ```
 

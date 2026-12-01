@@ -1,7 +1,7 @@
 # Upgrading RaceProof
 
-Signed `v1.0.0-beta.1` packages are published on GitHub and Packagist and form
-the first real upgrade baseline. Stable v1 is not published.
+Signed `v1.0.0-beta.1` through `v1.0.0-beta.3` packages are published on GitHub
+and Packagist; `v1.0.0-beta.1` is the first real upgrade baseline. Stable v1 is not published.
 
 ## Toward 1.0
 
@@ -19,6 +19,24 @@ the first real upgrade baseline. Stable v1 is not published.
 Every future release section must list required code/configuration changes,
 deprecated paths, and safe rollback constraints. "No migration required" must
 be stated explicitly when true.
+
+### From 1.0.0-beta.2 to 1.0.0-beta.3
+
+Update both packages together:
+
+```bash
+composer require raceproof/runtime:^1.0.0-beta.3@beta
+composer require raceproof/laravel:^1.0.0-beta.3@beta --dev
+```
+
+- Required changes: none. The published configuration is unchanged since
+  beta.2.
+- No migration required for [queue race orchestration](#queue-race-orchestration),
+  which is additive: HTTP races are unchanged and queue races need their own
+  dedicated connection.
+- Deprecated paths: none.
+- Rollback: require both packages at `1.0.0-beta.2` again after removing any
+  queue races from the test suite.
 
 ### Queue race orchestration
 
