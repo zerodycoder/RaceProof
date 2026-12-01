@@ -7,6 +7,10 @@
   execution and retries, fail-closed job/connection validation, exact cleanup,
   queue-aware redacted evidence, real consumer/Redis CI, and
   MySQL/PostgreSQL invariants.
+- Added a `queue.reservation_timed_out` timeline event that records why a queue
+  participant stopped waiting for its job: poll and failure counts, the last
+  redacted reservation error, and the queue's pending, delayed, and reserved
+  job counts.
 
 ## [1.0.0-beta.2] - 2026-11-29
 

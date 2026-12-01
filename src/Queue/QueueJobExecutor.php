@@ -49,7 +49,7 @@ final class QueueJobExecutor implements ParticipantExecutor
         $connection = $this->connections->resolve($spec->connection);
         $queueName = $spec->queueFor($plan->runId, $context->participantId);
         $deadline = $this->clock->nowNs() + ($plan->spawnTimeoutMs * 1_000_000);
-        $job = $this->popUntilAvailable($connection, $queueName, $deadline, $plan->pollIntervalMs);
+        $job = $this->popUntilAvailable($connection, $queueName, $deadline, $plan, $context, 0);
 
         if (! $job instanceof Job) {
             throw new InvalidRacePlan('No queued job was available while preparing this participant.');
@@ -107,7 +107,7 @@ final class QueueJobExecutor implements ParticipantExecutor
 
             if (! $job instanceof Job) {
                 try {
-                    $job = $this->popUntilAvailable($connection, $queueName, $deadline, $plan->pollIntervalMs);
+                    $job = $this->popUntilAvailable($connection, $queueName, $deadline, $plan, $context, $attempts);
                 } catch (Throwable $exception) {
                     $workerError = 'The run-scoped queue could not reserve its job: '
                         .$this->redactor->diagnostic($exception->getMessage());
@@ -246,17 +246,25 @@ final class QueueJobExecutor implements ParticipantExecutor
         Queue $connection,
         string $queue,
         int $deadline,
-        int $pollIntervalMs,
+        RacePlan $plan,
+        ParticipantContext $context,
+        int $attempts,
     ): ?Job {
         $lastFailure = null;
+        $latestFailure = null;
+        $polls = 0;
+        $failures = 0;
 
         do {
+            $polls++;
+
             try {
                 $job = $connection->pop($queue);
                 $lastFailure = null;
             } catch (Throwable $exception) {
                 $job = null;
-                $lastFailure = $exception;
+                $lastFailure = $latestFailure = $exception;
+                $failures++;
             }
 
             if ($job instanceof Job) {
@@ -264,6 +272,21 @@ final class QueueJobExecutor implements ParticipantExecutor
             }
 
             if ($this->clock->nowNs() >= $deadline) {
+                $this->recordReservationTimeout(
+                    $connection,
+                    $queue,
+                    $plan,
+                    $context,
+                    [
+                        'attempts' => $attempts,
+                        'polls' => $polls,
+                        'pop_failures' => $failures,
+                        'last_pop_failure' => $latestFailure === null
+                            ? null
+                            : $this->redactor->diagnostic($latestFailure->getMessage()),
+                    ],
+                );
+
                 if ($lastFailure !== null) {
                     throw $lastFailure;
                 }
@@ -271,8 +294,50 @@ final class QueueJobExecutor implements ParticipantExecutor
                 return null;
             }
 
-            $this->clock->sleepMilliseconds($pollIntervalMs);
+            $this->clock->sleepMilliseconds($plan->pollIntervalMs);
         } while (true);
+    }
+
+    /**
+     * Records why a participant stopped waiting for its job: how often it polled,
+     * whether reservations failed, and what the run-scoped queue still held.
+     *
+     * @param  array<string, int|string|null>  $polling
+     */
+    private function recordReservationTimeout(
+        Queue $connection,
+        string $queue,
+        RacePlan $plan,
+        ParticipantContext $context,
+        array $polling,
+    ): void {
+        $counts = [];
+
+        foreach (['size', 'pendingSize', 'delayedSize', 'reservedSize'] as $method) {
+            $counts[$method] = null;
+
+            try {
+                if (method_exists($connection, $method)) {
+                    $count = $connection->{$method}($queue);
+                    $counts[$method] = is_int($count) ? $count : null;
+                }
+            } catch (Throwable) {
+                // The queue state is evidence only; an unreadable count stays null.
+            }
+        }
+
+        $this->store->recordEvent(TimelineEvent::make(
+            $plan->runId,
+            'queue.reservation_timed_out',
+            $context->participantId,
+            data: [
+                ...$polling,
+                'queue_jobs' => $counts['size'],
+                'pending_jobs' => $counts['pendingSize'],
+                'delayed_jobs' => $counts['delayedSize'],
+                'reserved_jobs' => $counts['reservedSize'],
+            ],
+        ));
     }
 
     /** @param class-string $jobClass */

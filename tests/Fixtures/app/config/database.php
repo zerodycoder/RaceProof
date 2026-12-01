@@ -24,9 +24,9 @@ return [
             'busy_timeout' => 10000,
             'journal_mode' => 'WAL',
             'synchronous' => 'NORMAL',
-            // Concurrent workers release jobs with read-then-write transactions.
-            // A deferred transaction fails at once with "database is locked" when
-            // another worker committed first; an immediate one waits for busy_timeout.
+            // Concurrent workers reserve, release and delete jobs in read-then-write
+            // transactions, which fail at once in deferred mode. Laravel honours this
+            // on PHP 8.4+; bootstrap/app.php binds a connector for older PHP.
             'transaction_mode' => 'IMMEDIATE',
         ],
     ],
