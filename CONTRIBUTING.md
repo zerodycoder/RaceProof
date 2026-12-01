@@ -30,8 +30,9 @@ routes without relying on the package's own Testbench bootstrap or development
 autoloading.
 
 `composer skeleton:check` installs both packages into a freshly created Laravel
-13 skeleton with the documented constraints and runs the five-minute guide, so
-new framework or Symfony majors cannot silently break first-time installation.
+13 skeleton with the documented constraints and runs the five-minute guide and,
+on PHP 8.4 or newer, the queue race guide, so new framework or Symfony majors
+cannot silently break first-time installation or the published examples.
 It needs network access to Packagist.
 
 CI also runs `composer release:dry-run`, which builds each package twice,

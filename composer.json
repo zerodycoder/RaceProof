@@ -107,8 +107,9 @@
             "@composer --working-dir=build/skeleton update raceproof/runtime raceproof/laravel --prefer-dist --no-interaction --no-progress",
             "@php build/skeleton/artisan raceproof:install --no-interaction",
             "@php build/skeleton/artisan migrate --env=testing --force --no-interaction",
+            "@php build/skeleton/artisan migrate --env=testing --database=raceproof_queue --force --no-interaction",
             "@php build/skeleton/artisan raceproof:doctor --self-test --env=testing",
-            "@php build/skeleton/vendor/phpunit/phpunit/phpunit --configuration=build/skeleton/phpunit.xml --filter=OversellingRaceTest --fail-on-empty-test-suite --fail-on-risky --log-junit=build/skeleton/junit.xml",
+            "@php build/skeleton/vendor/phpunit/phpunit/phpunit --configuration=build/skeleton/phpunit.xml --filter=\"OversellingRaceTest|CouponQueueRaceTest\" --fail-on-empty-test-suite --fail-on-risky --log-junit=build/skeleton/junit.xml",
             "@php tools/skeleton/check.php verify"
         ],
         "validate:runtime": "composer --working-dir=runtime validate --strict",

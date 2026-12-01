@@ -15,7 +15,8 @@ Every pull request must pass:
 - strict Composer validation and locked dependency audit;
 - isolated Laravel consumer installation and acceptance;
 - documented installation into a fresh Laravel 13 skeleton on PHP 8.3 and 8.5
-  plus the five-minute guide's broken and fixed races;
+  plus the five-minute guide's broken and fixed races, and on PHP 8.5 the queue
+  race guide's broken and fixed coupon races;
 - a real single-node Redis coordinator contract plus an independent
   multi-process consumer using that backend;
 - native database/Redis queue races with isolated cleanup and payload-free
