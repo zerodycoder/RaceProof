@@ -44,6 +44,8 @@ jobs:
           ./gitleaks git . --no-banner --redact
 
   tests:
+    # Keep the names that branch protection requires.
+    name: tests (${{ matrix.php }}, ${{ matrix.laravel }}, ${{ matrix.testbench }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
