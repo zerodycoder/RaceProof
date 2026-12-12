@@ -25,9 +25,8 @@ PHP/Laravel combinations. Coverage is measured separately and must remain at or
 above 90% line coverage.
 
 `composer consumer:check` installs a separate Laravel application and exercises
-package discovery, authentication, real workers, CLI commands, and Studio
-routes without relying on the package's own Testbench bootstrap or development
-autoloading.
+package discovery, authentication, real workers, and CLI commands without
+relying on the package's own Testbench bootstrap or development autoloading.
 
 `composer skeleton:check` installs both packages into a freshly created Laravel
 13 skeleton with the documented constraints and runs the five-minute guide and,

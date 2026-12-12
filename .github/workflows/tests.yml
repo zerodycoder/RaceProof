@@ -140,7 +140,7 @@ jobs:
       - name: Install only the consumer application's dependencies
         run: composer consumer:install
       - run: composer audit --working-dir=tests/ConsumerApp --locked --no-interaction
-      - name: Exercise package discovery, auth, CLI, races, and Studio
+      - name: Exercise package discovery, auth, CLI, and races
         run: composer --working-dir=tests/ConsumerApp check
       - name: Verify consumer cleanup preserves tracked fixtures
         run: git diff --exit-code -- tests/ConsumerApp
@@ -307,7 +307,7 @@ jobs:
       - name: Install only the consumer application's dependencies
         run: composer consumer:install
       - run: composer audit --working-dir=tests/ConsumerApp --locked --no-interaction
-      - name: Exercise package discovery, auth, CLI, races, and Studio
+      - name: Exercise package discovery, auth, CLI, and races
         run: composer --working-dir=tests/ConsumerApp check
       - name: Verify consumer cleanup preserves tracked fixtures
         run: git diff --exit-code -- tests/ConsumerApp

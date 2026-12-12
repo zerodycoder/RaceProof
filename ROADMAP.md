@@ -54,11 +54,16 @@ A stable v1 requires all of the following:
 
 ### v0.5 — visual evidence
 
-- [x] Opt-in local/testing-only report archive with bounded retention
-- [x] Browser-validated responsive Studio dashboard and participant/checkpoint lanes
-- [x] Safe PHPUnit/Pest test scaffolding and report inspection commands
-- [x] Production route, read, and write rejection with redacted JSON export
-- [x] Isolated Laravel consumer acceptance for installation, auth, CLI, and Studio DX
+RaceProof Studio and its report archive shipped in this milestone and were
+removed before 1.0 to keep the package small. Failures are inspected through the
+console failure report, retained run artifacts, and the JSON and JUnit
+reporters.
+
+- [x] ~~Opt-in local/testing-only report archive with bounded retention~~ (removed before 1.0)
+- [x] ~~Browser-validated responsive Studio dashboard and participant/checkpoint lanes~~ (removed before 1.0)
+- [x] Safe PHPUnit/Pest test scaffolding and report inspection commands (the Studio report inspection commands were removed before 1.0)
+- [x] ~~Production route, read, and write rejection with redacted JSON export~~ (removed before 1.0 with Studio)
+- [x] Isolated Laravel consumer acceptance for installation, auth, CLI, and Studio DX (the Studio checks were removed before 1.0)
 - [x] Continuous macOS/Windows consumer smoke and targeted mutation-quality gates
 
 ### v1.0 — trusted stable release

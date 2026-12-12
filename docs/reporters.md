@@ -144,7 +144,7 @@ Missing results are synthesized in the report model so automation does not silen
 All keys shown above are part of schema version 1. Participant entries contain
 status/timing, outcome, bounded diagnostic/body/header evidence, truncation
 flags, and the exception class. Timeline entries are a bounded, redacted
-projection for automation and Studio; `timeline.jsonl` remains the
+projection for automation; `timeline.jsonl` remains the
 authoritative retained event stream when scratch artifacts exist. A breaking
 key removal, type change, or semantic change requires a new `schema_version`.
 

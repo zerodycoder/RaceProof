@@ -259,8 +259,7 @@ Successful jobs use synthetic status `204`, allowing existing result assertions
 and reporters to remain compatible. Exhausted application exceptions retain
 their redacted class/message. Missing, unexpected, self-released, or
 policy-owning jobs are worker failures. Job payloads are not projected into
-human, JSON, JUnit, or Studio reports. Studio participant cards show only the
-bounded queue metadata listed above.
+human, JSON, or JUnit reports.
 
 ## Deliberate exclusions
 

@@ -20,6 +20,27 @@ Every future release section must list required code/configuration changes,
 deprecated paths, and safe rollback constraints. "No migration required" must
 be stated explicitly when true.
 
+### From 1.0.0-beta.3 to 1.0
+
+RaceProof Studio is removed to keep the package small.
+
+- Required changes: remove `raceproof:studio`, `raceproof:reports`, and
+  `raceproof:clean --studio` from scripts and CI steps. These commands and the
+  option no longer exist. `raceproof:clean` without options still removes
+  retained run artifacts.
+- Configuration: delete the `studio` block from a published
+  `config/raceproof.php` and remove `RACEPROOF_STUDIO_ENABLED` from `.env`,
+  `.env.testing`, and CI settings. Both are ignored now.
+- The `/raceproof` routes are no longer registered, and the old archive
+  directory (`storage/framework/raceproof-studio` by default) is no longer read
+  or written. Delete it.
+- Inspect failures in the console failure report, the retained run artifacts,
+  and the [JSON and JUnit reporters](docs/reporters.md).
+- Deprecated paths: none. Studio is removed without a deprecation period.
+- Rollback: require both packages at `1.0.0-beta.3` again. A published
+  configuration without the `studio` block stays valid there and keeps Studio
+  disabled.
+
 ### From 1.0.0-beta.2 to 1.0.0-beta.3
 
 Update both packages together:

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Removed RaceProof Studio before 1.0 to keep the package small: the local web
+  dashboard and its routes, the Studio report archive, the `raceproof:studio`
+  and `raceproof:reports` commands, the `--studio` option of `raceproof:clean`,
+  the `studio` configuration block with `RACEPROOF_STUDIO_ENABLED`, and the
+  `illuminate/routing` dependency it needed. `raceproof:clean` still removes
+  retained run artifacts. Inspect failures through the console failure report,
+  retained run artifacts, and the JSON and JUnit reporters. See
+  [UPGRADING.md](UPGRADING.md).
 - Rewrote the queue race guide example as a broken and a fixed coupon job. The
   previous invariant counted redeemed coupons on a single row, so it passed even
   when every job redeemed the coupon; the guide now counts redemption records

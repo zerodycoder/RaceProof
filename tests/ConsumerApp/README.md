@@ -29,19 +29,10 @@ and JSON child-process modes, and verifies:
 - a bounded runtime/discovery/race contract reused before and after the
   published-beta upgrade rehearsal;
 - a separate Laravel CLI bootstrap through `raceproof:doctor --self-test`;
-- report listing, JSON inspection, Studio URL, scaffold generation, and Studio
-  cleanup commands;
-- Studio index, detail, JSON export, response security headers, and retained
-  report content.
-
-For a manual browser check after the acceptance test:
-
-```bash
-php -S 127.0.0.1:8021 -t tests/ConsumerApp/public tests/ConsumerApp/public/index.php
-```
-
-Then open `http://127.0.0.1:8021/raceproof`. The Studio routes are enabled only
-by this app's local/testing environment configuration.
+- scaffold generation through `make:race-test`, including the missing-Pest
+  failure path;
+- `raceproof:clean` removing retained run artifacts, followed by another coupon
+  race.
 
 This fixture is synthetic package acceptance evidence. It does not represent an
 external adopter, beta invitation, consented case study, or a production test.

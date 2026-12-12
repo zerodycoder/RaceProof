@@ -5,10 +5,8 @@
 /bootstrap/cache/*.php
 /database/consumer.sqlite
 /storage/framework/cache/data/*
-/storage/framework/consumer-acceptance-run
 /storage/framework/consumer-generated/*
 /storage/framework/raceproof/*
-/storage/framework/raceproof-studio/*
 /storage/framework/sessions/*
 /storage/framework/views/*
 /storage/logs/*

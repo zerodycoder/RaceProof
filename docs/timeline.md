@@ -45,8 +45,7 @@ one versioned, bounded, redacted model. JSON reports include a bounded event
 projection plus counts and warning details; JUnit uses the same outcome model.
 `timeline.jsonl` remains the authoritative event-level artifact for a retained
 file-backed run. A retained Redis run keeps the same ordered event envelopes in
-its TTL-bounded hash. [RaceProof Studio](studio.md) archives the bounded
-projection before successful coordinator cleanup.
+its TTL-bounded hash.
 
 ## Sensitive data
 

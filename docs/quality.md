@@ -36,7 +36,7 @@ Coverage is a floor, not proof of correctness. Concurrency behavior also needs i
 The complete CI gate and database release evidence run on Ubuntu Linux. The
 independent Laravel consumer flow also runs continuously on GitHub-hosted macOS
 and native Windows. Those smoke jobs verify installation, CLI process mechanics,
-file-backed SQLite, and Studio behavior; they do not constitute native
+and file-backed SQLite; they do not constitute native
 MySQL/PostgreSQL release evidence or upgrade either platform's documented
 support level.
 
@@ -101,7 +101,7 @@ audited invitation, adoption, and resulting-fix thresholds in the
 [private-beta runbook](private-beta.md) are actually met.
 
 The isolated consumer job also requires a clean tracked fixture after its real
-worker, scaffold, session, and Studio cleanup paths run. Generated consumer
+worker, scaffold, session, and run-artifact cleanup paths run. Generated consumer
 state may not be hidden by accepting a dirty worktree.
 
 The Redis job additionally generates its remote authentication secret at

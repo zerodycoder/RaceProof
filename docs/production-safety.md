@@ -47,19 +47,3 @@ default queue, failed-job storage, or unrelated jobs. A cleanup error is a
 retained run failure, not a warning. If manual rollback is required, resolve
 the exact run and participant queue names from bounded evidence before clearing
 them; never flush a shared broker.
-
-## Studio boundary
-
-[RaceProof Studio](studio.md) requires explicit opt-in and accepts only
-`local` and `testing` as runtime environments. The service provider does not
-register Studio routes in production. The archive refuses both reads and
-writes there even if `RACEPROOF_STUDIO_ENABLED=true` is accidentally present.
-Registered routes also compare the direct peer address, not proxy-forwarded
-headers, with `raceproof.studio.allowed_ips`; loopback is the only default.
-
-Studio persists the bounded, redacted report projection under a separate
-permission-restricted directory. It does not copy `plan.json`, request
-credentials, coordinator files, raw worker output, or absolute artifact paths.
-Response bodies can still contain application-specific sensitive data that
-pattern redaction cannot classify, so retention should remain short and the
-directory must not be published as a CI artifact.

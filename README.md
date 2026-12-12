@@ -135,6 +135,15 @@ Laravel integration.
 `--self-test` mode boots a separate Laravel CLI process; `--json` emits a
 bounded schema-v1 result suitable for CI and support reports.
 
+Scaffold a first race test for one endpoint, or a Pest test with `--pest`:
+
+```bash
+php artisan make:race-test InventoryOversell /api/checkout --participants=3
+php artisan test --filter=InventoryOversellTest
+```
+
+See [testing workflows](docs/testing-workflows.md) for PHPUnit and Pest details.
+
 To contribute from source:
 
 ```bash
@@ -147,8 +156,8 @@ composer check
 Maintainers can also run `composer consumer:check` to install and exercise
 RaceProof inside an [isolated Laravel application](docs/consumer-acceptance.md).
 The consumer app verifies package discovery, participant/authentication modes,
-a real database race, CLI workflows, and Studio without relying on the
-package's Testbench bootstrap.
+a real database race, and CLI workflows without relying on the package's
+Testbench bootstrap.
 
 See [runtime checkpoint deployment](docs/runtime-checkpoints.md) before adding
 instrumentation to production code.
@@ -241,65 +250,6 @@ $result->failureReport();
 Human, JSON, and JUnit reporters all use one versioned, bounded, redacted report
 model. See [evidence reporters](docs/reporters.md) for CI examples and the JSON
 v1 contract.
-
-## RaceProof Studio
-
-Studio is an optional, local evidence viewer. It visualizes retained runs,
-participant outcomes, timing, checkpoint lanes, warnings, and bounded response
-evidence without moving execution or assertions out of Pest/PHPUnit.
-
-The tour below was captured from a real local Laravel fixture. It moves from
-the run overview to the execution timeline and then to the complete participant
-outcomes.
-
-<p align="center">
-  <a href="docs/assets/raceproof-studio-overview.png">
-    <img src="docs/assets/raceproof-studio-tour.gif" alt="Animated RaceProof Studio tour showing the run overview, execution lanes, and participant outcomes" width="100%">
-  </a>
-</p>
-
-<p align="center">
-  <sub>Overview → execution lanes → participant outcomes · Click the tour to open a full-resolution frame.</sub>
-</p>
-
-<details>
-<summary><strong>Open the static, full-resolution gallery</strong></summary>
-
-#### 1. Run history at a glance
-
-<img src="docs/assets/raceproof-studio-overview.png" alt="RaceProof Studio overview with retained, passed, and attention-needed run metrics" width="100%">
-
-#### 2. Checkpoint execution timeline
-
-<img src="docs/assets/raceproof-studio-timeline.png" alt="RaceProof Studio execution lanes for the system and two participants" width="100%">
-
-#### 3. Per-participant outcomes
-
-<img src="docs/assets/raceproof-studio-participant-outcomes.png" alt="RaceProof Studio participant outcomes with HTTP status and duration evidence" width="100%">
-
-</details>
-
-Enable it explicitly in a local or testing environment:
-
-```dotenv
-RACEPROOF_STUDIO_ENABLED=true
-```
-
-```bash
-php artisan make:race-test InventoryOversell /api/checkout --participants=3
-php artisan test --filter=InventoryOversellTest
-php artisan raceproof:reports
-php artisan raceproof:studio
-```
-
-Open `/raceproof` on the application's normal local development server. Studio
-is server-rendered and requires no Node/Vite setup. It never registers routes,
-reads archives, or writes reports in production, even if its flag is
-misconfigured. The dashboard is deliberately not an arbitrary endpoint runner:
-the committed test remains the reproducible source of truth.
-
-Read the [Studio guide](docs/studio.md) for configuration, retention, CLI, and
-security details.
 
 ## Safety model
 

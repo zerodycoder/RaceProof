@@ -7,14 +7,11 @@ namespace RaceProof\Laravel;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Redis\Factory as RedisFactory;
 use Illuminate\Queue\Worker;
-use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 use RaceProof\Laravel\Console\CleanCommand;
 use RaceProof\Laravel\Console\DoctorCommand;
 use RaceProof\Laravel\Console\InstallCommand;
 use RaceProof\Laravel\Console\MakeRaceTestCommand;
-use RaceProof\Laravel\Console\ReportsCommand;
-use RaceProof\Laravel\Console\StudioCommand;
 use RaceProof\Laravel\Console\WorkerAgentCommand;
 use RaceProof\Laravel\Console\WorkerCommand;
 use RaceProof\Laravel\Contracts\CoordinatorStore;
@@ -37,8 +34,6 @@ use RaceProof\Laravel\Execution\RaceContext;
 use RaceProof\Laravel\Execution\RaceOrchestrator;
 use RaceProof\Laravel\Execution\SymfonyWorkerProcessFactory;
 use RaceProof\Laravel\Execution\WorkerTransportResolver;
-use RaceProof\Laravel\Http\EnsureStudioRequestIsLocal;
-use RaceProof\Laravel\Http\StudioController;
 use RaceProof\Laravel\Queue\QueueConnectionGuard;
 use RaceProof\Laravel\Queue\QueueJobExecutor;
 use RaceProof\Laravel\Queue\QueueJobValidator;
@@ -48,7 +43,6 @@ use RaceProof\Laravel\Remote\RedisWorkerControlPlane;
 use RaceProof\Laravel\Remote\RemoteControlMessageCodec;
 use RaceProof\Laravel\Remote\RemoteWorkerConfiguration;
 use RaceProof\Laravel\Remote\RemoteWorkerProcessFactory;
-use RaceProof\Laravel\Studio\ReportArchive;
 use RaceProof\Laravel\Support\ConfigValue;
 use RaceProof\Laravel\Support\SystemParticipantClock;
 use RaceProof\Laravel\Support\SystemRaceClock;
@@ -145,7 +139,6 @@ final class RaceProofServiceProvider extends ServiceProvider
                 return $resolver;
             },
         );
-        $this->app->singleton(ReportArchive::class);
         $this->app->singleton(QueueConnectionGuard::class);
         $this->app->singleton(QueueJobExecutor::class);
         $this->app->singleton(QueueJobValidator::class);
@@ -171,31 +164,7 @@ final class RaceProofServiceProvider extends ServiceProvider
                 DoctorCommand::class,
                 CleanCommand::class,
                 MakeRaceTestCommand::class,
-                ReportsCommand::class,
-                StudioCommand::class,
             ]);
         }
-
-        $archive = $this->app->make(ReportArchive::class);
-
-        if (! $archive->available() || ! $this->app->bound('router')) {
-            return;
-        }
-
-        $router = $this->app->make(Router::class);
-
-        $router->group([
-            'prefix' => $archive->routePrefix(),
-            'as' => 'raceproof.studio.',
-            'middleware' => EnsureStudioRequestIsLocal::class,
-        ], static function (Router $router): void {
-            $router->get('/', [StudioController::class, 'index'])->name('index');
-            $router->get('/runs/{runId}', [StudioController::class, 'show'])
-                ->where('runId', '[a-f0-9]{32}')
-                ->name('show');
-            $router->get('/runs/{runId}/report.json', [StudioController::class, 'download'])
-                ->where('runId', '[a-f0-9]{32}')
-                ->name('download');
-        });
     }
 }

@@ -207,7 +207,6 @@ final class Release
                 'config',
                 'docs',
                 'examples',
-                'resources',
                 'src',
                 'stubs',
             ],

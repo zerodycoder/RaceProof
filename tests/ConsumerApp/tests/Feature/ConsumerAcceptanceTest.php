@@ -24,7 +24,7 @@ use Tests\TestCase;
 
 final class ConsumerAcceptanceTest extends TestCase
 {
-    public function test_real_consumer_install_auth_cli_race_and_studio_workflow(): void
+    public function test_real_consumer_install_auth_cli_and_race_workflow(): void
     {
         self::assertTrue($this->app->providerIsLoaded(RaceProofServiceProvider::class));
 
@@ -61,43 +61,18 @@ final class ConsumerAcceptanceTest extends TestCase
             }
         }
 
-        $firstCouponRun = $this->runCouponInvariant();
-
-        $this->artisan('raceproof:reports')
-            ->expectsOutputToContain($firstCouponRun)
-            ->assertExitCode(0);
-        $this->artisan('raceproof:reports', ['run' => $firstCouponRun, '--json' => true])
-            ->expectsOutputToContain("\"run_id\": \"{$firstCouponRun}\"")
-            ->assertExitCode(0);
-        $this->artisan('raceproof:studio', ['run' => $firstCouponRun])
-            ->expectsOutputToContain("/raceproof/runs/{$firstCouponRun}")
-            ->assertExitCode(0);
-
+        $this->runCouponInvariant();
         $this->assertScaffoldingWorkflow();
 
-        $this->artisan('raceproof:clean', ['--studio' => true])
-            ->expectsOutputToContain('RaceProof Studio report(s).')
+        $this->artisan('raceproof:clean')
+            ->expectsOutputToContain('RaceProof run(s).')
             ->assertExitCode(0);
-        self::assertSame([], glob(storage_path('framework/raceproof-studio/*.json')) ?: []);
+        self::assertSame([], array_values(array_filter(
+            glob(storage_path('framework/raceproof/*'), GLOB_ONLYDIR) ?: [],
+            static fn (string $path): bool => preg_match('/^[a-f0-9]{32}$/', basename($path)) === 1,
+        )));
 
-        $browserRun = $this->runCouponInvariant();
-        File::put(storage_path('framework/consumer-acceptance-run'), $browserRun."\n");
-
-        $this->get('/raceproof')
-            ->assertOk()
-            ->assertHeader('Content-Security-Policy')
-            ->assertSee($browserRun);
-        $this->get("/raceproof/runs/{$browserRun}")
-            ->assertOk()
-            ->assertHeader('X-Frame-Options', 'DENY')
-            ->assertSee('Execution lanes')
-            ->assertSee('coupon-claim')
-            ->assertSee('Participant outcomes');
-        $this->get("/raceproof/runs/{$browserRun}/report.json")
-            ->assertOk()
-            ->assertHeader('Content-Type', 'application/json; charset=UTF-8')
-            ->assertHeader('X-Content-Type-Options', 'nosniff')
-            ->assertJsonPath('report.run.run_id', $browserRun);
+        $this->runCouponInvariant();
     }
 
     /** @param array<int, User> $users */

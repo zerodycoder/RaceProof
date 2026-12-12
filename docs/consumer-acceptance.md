@@ -21,8 +21,8 @@ The feature test drives real worker processes through session, legacy token,
 Sanctum, and explicit participant identity modes. It also exercises participant
 request overrides and bootstrap state, proves a coupon can be claimed only
 once by three simultaneous HTTP participants and by three native queued jobs,
-runs the report/Studio/scaffolding commands, boots Doctor through a separate
-Laravel CLI process, and requests the Studio HTML and JSON endpoints. The Redis
+runs the scaffolding and cleanup commands, and boots Doctor through a separate
+Laravel CLI process. The Redis
 CI job repeats the queued invariant on a real Redis service and retains a
 bounded payload-free evidence artifact.
 
