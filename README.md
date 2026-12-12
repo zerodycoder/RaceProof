@@ -1,212 +1,137 @@
-<p align="center">
-  <img src="docs/assets/raceproof-hero.png" alt="Concurrent request lanes meeting at a controlled barrier" width="100%">
-</p>
+# RaceProof
 
-# RaceProof for Laravel
+[![Tests](https://github.com/zerodycoder/RaceProof/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/zerodycoder/RaceProof/actions/workflows/tests.yml)
+![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4.svg)
+![Laravel 12 and 13](https://img.shields.io/badge/Laravel-12%20%7C%2013-FF2D20.svg)
+[![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-<p>
-  <a href="https://github.com/zerodycoder/RaceProof/actions/workflows/tests.yml"><img src="https://github.com/zerodycoder/RaceProof/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a>
-  <img src="https://img.shields.io/badge/PHP-8.2%2B-777BB4.svg" alt="PHP 8.2 or newer">
-  <img src="https://img.shields.io/badge/Laravel-12%20%7C%2013-FF2D20.svg" alt="Laravel 12 and 13">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-39e6aa.svg" alt="MIT License"></a>
-</p>
+RaceProof sends the same request from several real Laravel processes at the same
+time, against one test database, inside a normal PHPUnit or Pest test. Race
+conditions like selling the last item twice or redeeming one coupon twice show
+up in your test suite instead of in production.
 
-**Make race conditions arrive on cue - then keep the fix under test.**
+## Why
 
-RaceProof coordinates independent Laravel processes against the same database,
-pauses them at explicit application checkpoints, releases them as one cohort,
-and gives you a single result for response and database assertions.
+A Laravel feature test runs in one process, usually inside a database
+transaction, so two requests never overlap. Firing requests in parallel with a
+load tool sometimes hits the race and sometimes doesn't, so it can't guard a
+fix in CI. RaceProof starts separate worker processes that share your test
+database and can hold them at a line you choose, so a broken endpoint fails
+every time and the fix stays under test.
 
-It is built for the failures that ordinary feature tests rarely reproduce:
-overselling the final unit, redeeming one coupon twice, losing wallet updates,
-accepting an expired quote, uniqueness races, deadlocks, and lock timeouts.
+## Install
 
-> **Release status:** [`v1.0.0-beta.3`](https://github.com/zerodycoder/RaceProof/releases/tag/v1.0.0-beta.3)
-> is the latest release of both Composer packages. It is a signed prerelease with
-> checksums, provenance, GitHub attestations, and a verified clean Packagist
-> install; stable `1.0.0` ships after the final audit and a release candidate.
-
-## See the failure, then prove the fix
-
-<p align="center">
-  <img src="docs/assets/raceproof-demo.gif" alt="RaceProof reproducing broken overselling and verifying the atomic fix" width="100%">
-</p>
-
-This animation summarizes the repository's
-[executable three-process overselling fixture](tests/Integration/OversellingDemoTest.php):
-the broken path creates three orders from stock `1` and ends at `-2`; the atomic
-claim creates one order, ends at `0`, and returns two honest `409` responses.
-MySQL and PostgreSQL evidence exercise the same broken/fixed route pair.
-
-## The smallest useful test
-
-Application code marks the critical point:
-
-```php
-race_point('oversell-claim');
-
-$created = DB::transaction(function () use ($product): bool {
-    $claimed = Product::query()
-        ->whereKey($product->getKey())
-        ->where('stock', '>', 0)
-        ->decrement('stock');
-
-    if ($claimed === 0) {
-        return false;
-    }
-
-    Order::query()->create(['product_id' => $product->getKey()]);
-
-    return true;
-});
-
-abort_unless($created, 409);
+```bash
+composer require raceproof/laravel:^1.0.0-beta.3@beta --dev
+php artisan raceproof:install
 ```
 
-The test starts real application processes, waits until all of them reach that
-point, and releases them together:
+`raceproof:install` publishes the config and prints the settings for your test
+environment. It doesn't edit any file. Put them in `.env.testing`, with `DB_*`
+values for a database that only these tests use:
+
+```dotenv
+APP_ENV=testing
+RACEPROOF_ENABLED=true
+RACEPROOF_REQUIRE_DATABASE_ALLOWLIST=true
+RACEPROOF_ALLOWED_DATABASES=my_app_race_test
+```
+
+Use MySQL or PostgreSQL to match production. A SQLite file works too; SQLite
+`:memory:` can't be shared between processes. Don't use `RefreshDatabase` or
+`DatabaseTransactions` in a race test: the workers only see committed rows.
+
+## A first test
+
+No change to your application code:
+
+```php
+public function test_the_last_item_is_sold_only_once(): void
+{
+    $product = Product::factory()->create(['stock' => 1]);
+
+    $result = race()
+        ->participants(5)
+        ->postJson('/api/checkout', ['product_id' => $product->id])
+        ->run();
+
+    $result->assertAllFinished();
+    $result->assertStatusCount(201, 1);
+    $this->assertSame(0, $product->fresh()->stock);
+}
+```
+
+All five workers send the request at the same moment. That finds many races,
+but not on every run: against the broken endpoint in
+[the overselling example](examples/overselling/README.md), five workers
+oversold in 19 of 20 runs on one machine, and two workers in 6 of 20.
+
+## Make it fail every time
+
+Add a checkpoint where the race happens, usually between a read and the write
+that depends on it:
+
+```php
+$stock = Product::query()->whereKey($id)->value('stock');
+
+race_point('checkout-read');
+
+if ($stock < 1) {
+    abort(409);
+}
+```
 
 ```php
 $result = race()
-    ->participants(3)
-    ->postJson('/api/checkout', ['product_id' => $product->getKey()])
-    ->releaseWhenAllReach('oversell-claim')
+    ->participants(5)
+    ->postJson('/api/checkout', ['product_id' => $product->id])
+    ->releaseWhenAllReach('checkout-read')
     ->run();
-
-$result
-    ->assertAllFinished()
-    ->assertNoWorkerFailures()
-    ->assertStatusCount(201, 1)
-    ->assertStatusCount(409, 2)
-    ->assertNoServerErrors()
-    ->assertInvariant(
-        fn () => Order::query()->count() === 1
-            && $product->fresh()->stock === 0,
-        'Exactly one order may claim the final unit.',
-    );
 ```
 
-For a copy-ready broken-to-fixed walkthrough, use the
-[getting-started guide](docs/getting-started.md).
+Every worker stops at `checkout-read` until all of them are there, then they go
+on together, so all of them act on the same stock. `race_point()` comes from the
+small `raceproof/runtime` package, which your application requires as a normal
+dependency (`composer require raceproof/runtime:^1.0.0-beta.3@beta`). Outside a
+race it returns at once and does nothing. See [checkpoints](docs/checkpoints.md).
 
-## Queue the same critical section
+## When it fails
 
-RaceProof can also execute one distinct Laravel `ShouldQueue` job per
-participant through Laravel's native worker lifecycle:
+A failed assertion prints what each worker did and when, in milliseconds from
+the start of the run. This is the broken endpoint of the overselling example
+with three workers:
+
+```text
+Expected status 201 1 time(s); observed 3.
+...
+  run  start 332.3, oversell-read released 392.3, completed 469.3
+  p1   ready 324.7, reached oversell-read 369.6, finished 444.5 (201)
+  p2   ready 324.9, reached oversell-read 369.6, finished 429.5 (201)
+  p3   ready 324.9, reached oversell-read 377.6, finished 429.8 (201)
+```
+
+All three read the stock before the checkpoint was released, and all three got
+201. JSON and JUnit reports for CI are in [reports](docs/reports.md).
+
+## Queued jobs
+
+Run one job per participant through Laravel's queue worker instead of an HTTP
+request:
 
 ```php
 $result = race()
     ->participants(3)
     ->queue(
-        fn (string $participantId) => new RedeemCoupon(
-            couponId: $coupon->getKey(),
-            userId: 100 + (int) substr($participantId, 1),
-        ),
-        connection: 'raceproof_database',
+        fn (string $participantId) => new RedeemCoupon($coupon->id),
+        connection: 'database',
     )
-    ->queueAttempts(maxAttempts: 3, backoffSeconds: 1)
-    ->releaseWhenAllReach('coupon-claim')
+    ->releaseWhenAllReach('coupon-read')
     ->run();
 ```
 
-Database and Redis queue drivers are supported through isolated run-scoped
-queues. Job cardinality, retry policy, cleanup, reporting, and unsupported job
-shapes fail closed. See the [queue race guide](docs/queues.md) for the
-configuration and safety contract.
+Database and Redis queues work. See [queue races](docs/queues.md).
 
-## Install
-
-```bash
-composer require raceproof/runtime:^1.0.0-beta.3@beta
-composer require raceproof/laravel:^1.0.0-beta.3@beta --dev
-
-php artisan raceproof:install
-php artisan raceproof:doctor --self-test
-```
-
-Install `raceproof/runtime` only when application code contains
-`race_point()` calls. It is a framework-free production dependency whose
-checkpoint calls are no-ops unless a validated RaceProof worker activates an
-in-memory handler. It has no process runner, filesystem, network, command, or
-Laravel integration.
-
-`raceproof:install` publishes configuration and prints a safe
-`.env.testing` checklist. It never edits an environment file. Doctor's
-`--self-test` mode boots a separate Laravel CLI process; `--json` emits a
-bounded schema-v1 result suitable for CI and support reports.
-
-Scaffold a first race test for one endpoint, or a Pest test with `--pest`:
-
-```bash
-php artisan make:race-test InventoryOversell /api/checkout --participants=3
-php artisan test --filter=InventoryOversellTest
-```
-
-See [writing tests](docs/writing-tests.md) for PHPUnit and Pest details.
-
-To contribute from source:
-
-```bash
-git clone https://github.com/zerodycoder/RaceProof.git
-cd RaceProof
-composer install
-composer check
-```
-
-Maintainers can also run `composer consumer:check` to install and exercise
-RaceProof inside an [isolated Laravel application](docs/maintainers/testing.md).
-The consumer app verifies package discovery, participant/authentication modes,
-a real database race, and CLI workflows without relying on the package's
-Testbench bootstrap.
-
-See [checkpoints](docs/checkpoints.md) before adding
-instrumentation to production code.
-
-## How it works
-
-1. The parent test validates the environment, database, HTTP request or queue
-   workload, participant overrides, authentication specs, and checkpoint plan.
-2. RaceProof boots independent local Laravel worker processes against the same
-   database.
-3. A start barrier coordinates HTTP entry or native queued-job execution;
-   `race_point()` can rendezvous workers inside the application.
-4. The parent releases a checkpoint only after the complete cohort arrives.
-5. The result combines responses, worker failures, timeouts, redacted
-   diagnostics, and a versioned event timeline for assertions and CI reports.
-
-The operating system and database still decide execution order after release.
-RaceProof controls the important rendezvous; it does not claim exact schedule
-replay or formal proof that no other race exists.
-
-## Participant-specific requests and authentication
-
-Each participant can override payload, headers, cookies, bearer tokens,
-session identity, Sanctum credentials, and trusted bootstrap data:
-
-```php
-use RaceProof\Laravel\ParticipantBuilder;
-
-$result = race()
-    ->participants(2)
-    ->postJson('/api/transfer', ['amount' => 100])
-    ->actingAs($owner, 'web')
-    ->forParticipant('p2', fn (ParticipantBuilder $participant) => $participant
-        ->withPayload(['amount' => 75])
-        ->withHeaders(['X-Tenant' => 'north'])
-        ->withToken($sanctumToken)
-        ->actingAs($reviewer)
-        ->withBootstrap(TransferBootstrap::class, ['tenant' => 'north']))
-    ->releaseWhenAllReach('balance-read')
-    ->run();
-```
-
-All participant specs are validated before orchestration and cross the process
-boundary as JSON - never serialized closures. Read the
-[request and authentication guide](docs/writing-tests.md#different-requests-per-participant) and
-[bootstrap guide](docs/writing-tests.md#bootstrap-a-participant) for merge rules and security
-boundaries.
-
-## Assertions and evidence
+## Assertions
 
 ```php
 $result->assertAllFinished();
@@ -215,107 +140,47 @@ $result->assertNoServerErrors();
 $result->assertNoTimeouts();
 $result->assertStatusCount(201, 1);
 $result->assertExactlySuccessful(1);
-$result->assertStartSpreadBelow(10);
-$result->assertInvariant(fn () => true, 'Invariant failed.');
-
-$result->successful();
-$result->failed();
-$result->statuses();
-$result->participant('p2');
-$result->startSpreadMs();
-$result->durationMs();
-$result->failureReport();
+$result->assertInvariant(fn () => Order::count() === 1, 'Only one order may be created.');
 ```
 
-Human, JSON, and JUnit reporters all use one versioned, bounded, redacted report
-model. See [reports](docs/reports.md) for CI examples and the JSON
-v1 contract.
+Each participant can have its own payload, headers, cookies, token or logged-in
+user through `forParticipant()`. See [writing tests](docs/writing-tests.md).
 
-## Safety model
+## Commands
 
-RaceProof fails closed:
+- `php artisan raceproof:doctor --self-test --env=testing` checks the setup.
+- `php artisan make:race-test CheckoutRace /api/checkout --participants=3` writes a test (`--pest` for Pest).
+- `php artisan raceproof:clean` deletes the files kept from failed runs.
 
-- production is always refused;
-- tests must explicitly enable RaceProof;
-- non-`testing` environments need a separate explicit opt-in;
-- open parent database transactions and SQLite in-memory are rejected;
-- an exact database-name allowlist can be required in CI;
-- captured bodies and headers are bounded and sensitive data is redacted;
-- run, participant, and checkpoint identifiers are path-safe;
-- coordination uses JSON only, with no untrusted `unserialize()`;
-- crash and timeout artifacts are retained for diagnosis.
+## Limits
 
-Use a dedicated disposable database. Do not combine multi-process tests with
-transaction-based test traits: workers cannot see the parent's uncommitted
-records. The [safety guide](docs/safety.md) and
-[database guide](docs/database.md) contain the full operating contract.
-
-## Support matrix
-
-| Dimension | Support |
-| --- | --- |
-| PHP | 8.2+ |
-| Laravel | 12 and 13 |
-| Databases | MySQL 8.4 and PostgreSQL 17 continuously verified |
-| Linux | Full CI and database release-evidence platform |
-| WSL2 | Primary development target |
-| macOS | Best-effort; continuous independent-consumer smoke |
-| Native Windows | Experimental; continuous independent-consumer smoke |
-| SQLite | File-backed smoke tests only; not production lock evidence |
-| Coordination | Local files shared by worker processes on one host |
-| Queue races | Database and single-node Redis 7.4 queues continuously verified on Linux |
-
-The exact compatibility promise is maintained in
-[the safety and support guide](docs/safety.md#platforms).
-
-## Examples
-
-- [Overselling the final unit](examples/overselling/README.md)
-- [Redeeming one coupon twice](examples/coupon-redemption/README.md)
-- [Concurrent wallet debits](examples/wallet-debit/README.md)
-- [Quote acceptance races](examples/quote-acceptance/README.md)
-
-All published examples are wired into executable tests; they are not
-standalone documentation snippets.
+RaceProof decides when the workers start and where they wait. After that, the
+database and the operating system decide the order, as they do in production.
+It tests the races you point it at; it doesn't prove there are no others. It
+refuses to run in production, and outside `APP_ENV=testing` unless you allow it
+explicitly. See [safety](docs/safety.md).
 
 ## Documentation
 
-Start with the [documentation map](docs/README.md), or jump directly to:
+[Getting started](docs/getting-started.md) ·
+[Writing tests](docs/writing-tests.md) ·
+[Checkpoints](docs/checkpoints.md) ·
+[Queue races](docs/queues.md) ·
+[Reports](docs/reports.md) ·
+[Database setup](docs/database.md) ·
+[Troubleshooting](docs/troubleshooting.md) ·
+[Safety](docs/safety.md) ·
+[Upgrading](UPGRADING.md)
 
-- [Getting started](docs/getting-started.md)
-- [Architecture](docs/maintainers/architecture.md)
-- [Queue races](docs/queues.md)
-- [PHPUnit and Pest workflows](docs/writing-tests.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Public API contract](docs/maintainers/api-and-versioning.md)
-- [Versioning and upgrades](docs/maintainers/api-and-versioning.md#versioning)
-- [Release runbook](docs/maintainers/releasing.md)
-- [Known limitations](docs/troubleshooting.md#limits)
-
-## Project status
-
-The code, API guard, deterministic archives, supply-chain checks, database
-evidence, and release automation are implemented, and the beta packages are
-published. 1.0 ships after the final audit and a release candidate; the stable
-release stays blocked until a real upgrade from the published beta is verified.
-
-See the [roadmap](ROADMAP.md) and the [pre-release audit](docs/maintainers/release-audit.md)
-for the machine-checked status.
+The latest release is `1.0.0-beta.3`. 1.0 follows a final audit and a release
+candidate; see the [roadmap](ROADMAP.md).
 
 ## Contributing
 
-Focused issues and pull requests are welcome. Before opening one, read
-[CONTRIBUTING.md](CONTRIBUTING.md), the [quality policy](docs/maintainers/testing.md), and
-the [code of conduct](CODE_OF_CONDUCT.md).
-
-For security reports, follow [SECURITY.md](SECURITY.md). Do not disclose a
-vulnerability in a public issue.
+Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Report security problems as described in [SECURITY.md](SECURITY.md), not in a
+public issue.
 
 ## License
 
-RaceProof is open source under the [MIT License](LICENSE). You may use, modify,
-distribute, sublicense, and sell copies, including commercially. Copies or
-substantial portions must keep the copyright and permission notice. The
-software is provided without warranty. See
-[CONTRIBUTING.md](CONTRIBUTING.md#licensing) for contribution and
-redistribution notes.
+[MIT](LICENSE)

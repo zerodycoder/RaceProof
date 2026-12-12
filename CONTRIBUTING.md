@@ -53,19 +53,6 @@ configuration, documentation, fixtures, or lock files.
 Never put credentials, raw environment dumps, or unreviewed logs in a pull
 request.
 
-README presentation assets are checked in so GitHub renders without a build
-step. To regenerate the demo GIF and social preview in a disposable Python
-environment:
-
-```bash
-python -m pip install -r tools/demo/requirements.txt
-python tools/demo/render.py
-```
-
-The animation must continue to describe the assertions in
-`tests/Integration/OversellingDemoTest.php`; it must not imitate unrecorded
-terminal output or claim results that the fixture does not prove.
-
 ## Making a change
 
 1. Open or reference an issue for behavior changes and large refactors.

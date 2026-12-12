@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Rewrote the README around a first test that needs no application changes,
+  and removed the generated hero image, demo animation and social preview
+  together with the Python script that rendered them.
 - The failure report now prints the timeline: one line for the run and one per
   participant, with the time of each start, checkpoint, release, attempt and
   finish in milliseconds from the start of the run. It shows at most 20
