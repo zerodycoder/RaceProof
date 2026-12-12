@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The failure report now prints the timeline: one line for the run and one per
+  participant, with the time of each start, checkpoint, release, attempt and
+  finish in milliseconds from the start of the run. It shows at most 20
+  participants and 12 entries per line.
 - Removed RaceProof Studio before 1.0 to keep the package small: the local web
   dashboard and its routes, the Studio report archive, the `raceproof:studio`
   and `raceproof:reports` commands, the `--studio` option of `raceproof:clean`,

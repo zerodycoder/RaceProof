@@ -6,6 +6,7 @@ use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use RaceProof\Laravel\Exceptions\RaceAssertionFailed;
 
 putenv('APP_ENV=testing');
 putenv('APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=');
@@ -57,8 +58,16 @@ $broken = race()
     ->releaseWhenAllReach('oversell-read')
     ->run();
 
+try {
+    $broken->assertStatusCount(201, 1);
+    $brokenFailure = null;
+} catch (RaceAssertionFailed $exception) {
+    $brokenFailure = $exception->getMessage();
+}
+
 $brokenState = [
     'result' => $broken,
+    'failure' => $brokenFailure,
     'stock' => (int) DB::table('products')->where('id', 1)->value('stock'),
     'orders' => DB::table('orders')->count(),
 ];

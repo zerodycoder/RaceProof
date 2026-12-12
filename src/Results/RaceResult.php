@@ -10,10 +10,15 @@ use PHPUnit\Framework\Constraint\IsTrue;
 use PHPUnit\Framework\ExpectationFailedException;
 use RaceProof\Laravel\Contracts\Reporter;
 use RaceProof\Laravel\Data\ParticipantResult;
+use RaceProof\Laravel\Data\TimelineEvent;
 use RaceProof\Laravel\Exceptions\RaceAssertionFailed;
 
 final readonly class RaceResult implements JsonSerializable
 {
+    private const TIMELINE_PARTICIPANT_ROWS = 20;
+
+    private const TIMELINE_ROW_ENTRIES = 12;
+
     /**
      * @internal RaceOrchestrator creates the aggregate result.
      *
@@ -141,7 +146,10 @@ final readonly class RaceResult implements JsonSerializable
         }
 
         if ($this->timeline !== null) {
-            $lines[] = 'Timeline: '.count($this->timeline->events).' event(s); '.count($this->timeline->warnings).' warning(s).';
+            $rows = $this->timelineRows($this->timeline);
+            $lines[] = 'Timeline: '.count($this->timeline->events).' event(s); '.count($this->timeline->warnings).' warning(s)'
+                .($rows === [] ? '.' : '; ms from the start of the run:');
+            array_push($lines, ...$rows);
         }
 
         $lines[] = 'Artifacts: '.($this->artifactPath ?? 'none (successful run was cleaned)').'.';
@@ -287,6 +295,97 @@ final readonly class RaceResult implements JsonSerializable
         }
 
         return 'Coordination: '.implode('; ', $summary).'.';
+    }
+
+    /**
+     * One line for the run and one per participant, so the order of reads,
+     * checkpoints and writes is visible without opening timeline.jsonl.
+     *
+     * @return list<string>
+     */
+    private function timelineRows(RaceTimeline $timeline): array
+    {
+        if ($timeline->events === []) {
+            return [];
+        }
+
+        $events = $timeline->events;
+        usort($events, static fn (TimelineEvent $a, TimelineEvent $b): int => $a->occurredAtNs <=> $b->occurredAtNs);
+        $origin = $events[0]->occurredAtNs;
+        $entries = [];
+
+        foreach ($events as $event) {
+            $entry = $this->timelineEntry($event, sprintf('%.1f', ($event->occurredAtNs - $origin) / 1_000_000));
+
+            if ($entry !== null) {
+                $entries[$event->participantId ?? 'run'][] = $entry;
+            }
+        }
+
+        $run = $entries['run'] ?? null;
+        unset($entries['run']);
+        uksort($entries, strnatcmp(...));
+        $hidden = max(0, count($entries) - self::TIMELINE_PARTICIPANT_ROWS);
+        $entries = array_slice($entries, 0, self::TIMELINE_PARTICIPANT_ROWS, true);
+
+        if ($run !== null) {
+            $entries = ['run' => $run] + $entries;
+        }
+
+        if ($entries === []) {
+            return [];
+        }
+
+        $width = max(array_map(strlen(...), array_map(strval(...), array_keys($entries))));
+        $rows = [];
+
+        foreach ($entries as $name => $row) {
+            $more = count($row) - self::TIMELINE_ROW_ENTRIES;
+            $row = array_slice($row, 0, self::TIMELINE_ROW_ENTRIES);
+
+            if ($more > 0) {
+                $row[] = "+{$more} more";
+            }
+
+            $rows[] = '  '.str_pad((string) $name, $width).'  '.implode(', ', $row);
+        }
+
+        if ($hidden > 0) {
+            $rows[] = "  {$hidden} more participant(s) not shown.";
+        }
+
+        return $rows;
+    }
+
+    private function timelineEntry(TimelineEvent $event, string $at): ?string
+    {
+        $data = $event->data;
+        $attempt = 'attempt '.(is_int($data['attempt'] ?? null) ? $data['attempt'] : '?');
+        $exitCode = $data['exit_code'] ?? null;
+
+        return match ($event->type) {
+            'barrier.start_released' => "start {$at}",
+            'checkpoint.released' => "{$event->checkpoint} released {$at}",
+            'checkpoint.reached' => "reached {$event->checkpoint} {$at}",
+            'participant.ready' => "ready {$at}",
+            'participant.bootstrap_failed' => "bootstrap failed {$at}",
+            'participant.early_exit' => "exited early {$at}",
+            'participant.exited' => is_int($exitCode) && $exitCode !== 0 ? "exited with code {$exitCode} {$at}" : null,
+            'participant.finished' => "finished {$at} (".match (true) {
+                is_int($data['status'] ?? null) => (string) $data['status'],
+                ($data['outcome'] ?? null) === 'exception' => 'exception',
+                ($data['outcome'] ?? null) === 'worker_error' => 'worker error',
+                default => 'no status',
+            }.')',
+            'queue.attempt_started' => "{$attempt} {$at}",
+            'queue.attempt_failed' => "{$attempt} failed {$at}",
+            'queue.reservation_timed_out' => "no job reserved {$at}",
+            'run.spawn_timed_out' => "spawn timed out {$at}",
+            'run.timed_out' => "timed out {$at}",
+            'run.failed' => "failed {$at}",
+            'run.completed' => "completed {$at}",
+            default => null,
+        };
     }
 
     private function compactDiagnostic(string $value): string

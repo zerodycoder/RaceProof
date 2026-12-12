@@ -6,19 +6,30 @@ A failed RaceProof assertion ends its message with the run's failure report.
 `$result->failureReport()` returns the same text:
 
 ```text
-Expected status 201 1 time(s); observed 2.
+Expected status 201 1 time(s); observed 3.
 
-RaceProof run 5df8e3efb8eb49d19e26a6423f7d57e7
-Participants: 2/2 finished; 0 failed; timed out: no.
-Timing: 8.17 ms total; 0.42 ms start spread.
-Statuses: 201 x 2.
-Coordination: ready 2/2; oversell-claim 2/2 released.
-Timeline: 15 event(s); 0 warning(s).
+RaceProof run c86cb7cefd28793246779b9aef5c2610
+Participants: 3/3 finished; 0 failed; timed out: no.
+Timing: 96.29 ms total; 0.06 ms start spread.
+Statuses: 201 x 3.
+Coordination: ready 3/3; oversell-read 3/3 released.
+Timeline: 20 event(s); 0 warning(s); ms from the start of the run:
+  run  start 332.3, oversell-read released 392.3, completed 469.3
+  p1   ready 324.7, reached oversell-read 369.6, finished 444.5 (201)
+  p2   ready 324.9, reached oversell-read 369.6, finished 429.5 (201)
+  p3   ready 324.9, reached oversell-read 377.6, finished 429.8 (201)
 Artifacts: none (successful run was cleaned).
 ```
 
 `Coordination` shows how many workers got ready and, for each checkpoint, how
-many reached it and whether it was `released` or is still `blocked`. A
+many reached it and whether it was `released` or is still `blocked`.
+
+The timeline lines show when each worker got ready, reached a checkpoint and
+finished, and when the run released the start and each checkpoint. Here all
+three workers read the stock before `oversell-read` was released, so all three
+sold the last unit. Queue participants also show their attempts. The report
+lists at most 20 participants and 12 entries per line; the full timeline is in
+`$result->timeline` and in `timeline.jsonl`. A
 `Failure p2: ...` line is added for each participant that got a non-2xx/3xx
 status, threw, or crashed. Queue participants also show the job class, attempts
 and queue name.
