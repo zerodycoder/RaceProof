@@ -53,9 +53,11 @@ jobs:
           - php: '8.2'
             laravel: '^12.0'
             testbench: '^10.0'
+            pint: false
           - php: '8.5'
             laravel: '^13.0'
             testbench: '^11.0'
+            pint: true
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -67,10 +69,24 @@ jobs:
           tools: composer:v2
 
       - run: composer validate --strict
+      # Pint 1.32.2 and later need PHP 8.3, and Composer blocks older versions
+      # because of GHSA-x3fj-vxgr-g763, so PHP 8.2 runs without Pint.
+      - if: ${{ !matrix.pint }}
+        run: composer remove --dev laravel/pint --no-update --no-interaction
       - run: composer update --with "illuminate/support:${{ matrix.laravel }}" --with "orchestra/testbench:${{ matrix.testbench }}" --with-all-dependencies --prefer-dist --no-interaction --no-progress
       - run: composer audit --locked --no-interaction
       - name: Run PHPUnit, Pest, Pint, and PHPStan
+        if: ${{ matrix.pint }}
         run: composer check
+      - name: Run PHPUnit, Pest, and PHPStan
+        if: ${{ !matrix.pint }}
+        run: |
+          composer validate:runtime
+          composer test
+          composer test:pest
+          composer analyse
+          composer api:check
+          composer release:audit
 
   coverage:
     runs-on: ubuntu-latest

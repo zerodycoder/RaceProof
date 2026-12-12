@@ -77,7 +77,9 @@ Every pull request must pass the PHP 8.2 / Laravel 12 and PHP 8.5 / Laravel 13
 jobs, at least 90% line coverage (`composer test:coverage`), the consumer app on
 Linux, macOS and Windows, the skeleton check on PHP 8.3 and 8.5, the Redis queue
 job, the release dry run, MySQL, PostgreSQL and, last, the `release-audit` job,
-which depends on all of them.
+which depends on all of them. The PHP 8.2 job runs without Pint: Pint 1.32.2 and
+later need PHP 8.3, and Composer blocks older versions because of a security
+advisory. The PHP 8.5 job checks formatting.
 
 The targeted mutation run takes about 20 minutes, so it runs on every push to
 `main`, every Monday, and on demand (`gh workflow run tests.yml`), but not on
