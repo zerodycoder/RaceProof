@@ -5,6 +5,9 @@ on:
     branches:
       - main
   pull_request:
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -95,6 +98,8 @@ jobs:
           retention-days: 14
 
   mutation:
+    # About 20 minutes, so it runs on main, weekly and on demand, not on pull requests.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 40
 
@@ -353,6 +358,8 @@ jobs:
       - platform-smoke
       - release-dry-run
       - database
+    # A skipped mutation job must not skip this required check on pull requests.
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 

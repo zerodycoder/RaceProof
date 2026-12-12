@@ -74,10 +74,14 @@ the connection limit above 100 first). The services use tmpfs, so
 ## What CI requires
 
 Every pull request must pass the PHP 8.2 / Laravel 12 and PHP 8.5 / Laravel 13
-jobs, at least 90% line coverage (`composer test:coverage`), the targeted
-mutation run, the consumer app on Linux, macOS and Windows, the skeleton check on
-PHP 8.3 and 8.5, the Redis queue job, the release dry run, MySQL, PostgreSQL and,
-last, the `release-audit` job, which depends on all of them.
+jobs, at least 90% line coverage (`composer test:coverage`), the consumer app on
+Linux, macOS and Windows, the skeleton check on PHP 8.3 and 8.5, the Redis queue
+job, the release dry run, MySQL, PostgreSQL and, last, the `release-audit` job,
+which depends on all of them.
+
+The targeted mutation run takes about 20 minutes, so it runs on every push to
+`main`, every Monday, and on demand (`gh workflow run tests.yml`), but not on
+pull requests. Check that it passed on `main` before tagging a release.
 
 `composer test:mutation` needs Xdebug or PCOV. It mutates twelve chosen files
 (the environment, database and redaction guards, worker and orchestration
