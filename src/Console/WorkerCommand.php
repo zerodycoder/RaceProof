@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace RaceProof\Laravel\Console;
 
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Container\Container;
 use RaceProof\Laravel\Contracts\CoordinatorStore;
 use RaceProof\Laravel\Contracts\ParticipantExecutor;
-use RaceProof\Laravel\Coordination\CoordinatorResolver;
 use RaceProof\Laravel\Data\ParticipantContext;
 use RaceProof\Laravel\Data\ParticipantResult;
 use RaceProof\Laravel\Data\TimelineEvent;
@@ -24,8 +24,7 @@ final class WorkerCommand extends Command
 {
     protected $signature = 'raceproof:worker
         {--run= : Race run ID}
-        {--participant= : Participant ID}
-        {--driver= : Non-secret coordinator driver name}';
+        {--participant= : Participant ID}';
 
     protected $description = 'Internal RaceProof worker process';
 
@@ -36,7 +35,7 @@ final class WorkerCommand extends Command
         private readonly SensitiveDataRedactor $redactor,
         private readonly ParticipantBootstrapRunner $bootstrapRunner,
         private readonly RacePoint $checkpointHandler,
-        private readonly CoordinatorResolver $coordinator,
+        private readonly Container $container,
     ) {
         parent::__construct();
         $this->setHidden(true);
@@ -46,9 +45,8 @@ final class WorkerCommand extends Command
     {
         $runOption = $this->option('run');
         $participantOption = $this->option('participant');
-        $driverOption = $this->option('driver');
 
-        if (! is_string($runOption) || ! is_string($participantOption) || ! is_string($driverOption)) {
+        if (! is_string($runOption) || ! is_string($participantOption)) {
             $this->components->error('Worker options must be strings.');
 
             return self::INVALID;
@@ -62,12 +60,7 @@ final class WorkerCommand extends Command
 
         try {
             $this->environment->ensureEnabled();
-            $store = $this->coordinator->resolve();
-
-            if (! hash_equals($driverOption, $store->driver())) {
-                throw new \RuntimeException('Worker coordinator driver does not match the parent process.');
-            }
-
+            $store = $this->container->make(CoordinatorStore::class);
             $plan = $store->plan($runId);
             $participantContext = new ParticipantContext($runId, $participantId);
             $bootstrapSpec = $plan->bootstrapFor($participantId);

@@ -10,6 +10,15 @@
   retained run artifacts. Inspect failures through the console failure report,
   retained run artifacts, and the JSON and JUnit reporters. See
   [UPGRADING.md](UPGRADING.md).
+- Removed remote workers and the Redis coordinator before 1.0 to keep the
+  package small: the `raceproof:worker-agent` command, the `worker_transport`
+  configuration block with `RACEPROOF_WORKER_TRANSPORT` and every
+  `RACEPROOF_REMOTE_*` variable, the `driver` and `redis` keys of the
+  `coordinator` block with `RACEPROOF_COORDINATOR_DRIVER` and the
+  `RACEPROOF_REDIS_*` coordinator variables, Doctor's `worker-transport` check,
+  and the `illuminate/redis` dependency. Workers always run as local processes
+  and coordinate through local files. Queue races on database and Redis queue
+  connections are unchanged. See [UPGRADING.md](UPGRADING.md).
 - Rewrote the queue race guide example as a broken and a fixed coupon job. The
   previous invariant counted redeemed coupons on a single row, so it passed even
   when every job redeemed the coupon; the guide now counts redemption records

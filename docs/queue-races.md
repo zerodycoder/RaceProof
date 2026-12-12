@@ -3,7 +3,7 @@
 Queue races execute one distinct Laravel `ShouldQueue` job per participant
 through Laravel's native queue worker lifecycle. They use the same independent
 RaceProof workers, READY/START barrier, runtime checkpoints, database safety
-guard, coordinator, local/remote transport, evidence model, and cleanup rules
+guard, coordinator, local worker processes, evidence model, and cleanup rules
 as HTTP races.
 
 This is a bounded regression-test primitive. It does not attach to existing
@@ -56,9 +56,8 @@ participant can hit the run timeout, or a database error replaces the job's own
 exception. On PHP 8.4 or newer, set `'transaction_mode' => 'IMMEDIATE'` on the
 SQLite queue connection. Older PHP versions always start deferred SQLite
 transactions, so use a server database or Redis for queue races there. For Redis, use a dedicated
-single-node test connection with restricted credentials. The queue backend and
-RaceProof coordinator are configured independently; either file or Redis
-coordination can drive a supported queue race.
+single-node test connection with restricted credentials. The queue backend is
+separate from the RaceProof coordinator, which always uses local files.
 
 If a database queue names a different Laravel database connection, RaceProof
 applies the same open-transaction, in-memory SQLite, and exact database-name

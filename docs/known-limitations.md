@@ -52,23 +52,12 @@ under hundreds of distributed clients.
 
 ## Storage and process boundaries
 
-The coordinator contract supports fail-closed `file` and `redis` drivers.
-File-backed workers must see the same local coordination directory. Redis-backed
-workers must reach the same single-node, access-controlled test Redis service,
-and the configured TTL must exceed the race lifecycle.
-
-The opt-in remote transport supports a static set of authenticated agents that
-run the same application and share Redis plus the disposable database. It does
-not support Redis Cluster, Sentinel, cross-region timing, automatic discovery,
-autoscaling, transport retries, failover, or arbitrary commands.
-CI evidence is limited to two Ubuntu agent processes. Remote timing uses a
-bounded Redis-time alignment sample; network asymmetry still limits
-start-spread precision and remote results are not benchmark evidence.
+Coordination uses local files only. Every worker is a local process on the
+same host and must see the same coordination directory. Workers on other hosts
+are not supported.
 
 Process termination is best effort at the operating-system boundary. CI tests
-stop and reap workers, but agent or host failure can still require manual
-cleanup. There is one active HMAC secret; rotate it only after in-flight controls
-settle.
+stop and reap workers, but a host failure can still require manual cleanup.
 
 ## Queue boundaries
 

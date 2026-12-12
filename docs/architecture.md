@@ -1,8 +1,8 @@
 # Architecture
 
 RaceProof has one parent process and N worker processes. The parent serializes a
-`RacePlan` to JSON, selects the configured local or remote worker transport,
-waits for every READY marker, and atomically publishes the START release marker.
+`RacePlan` to JSON, starts one local worker process per participant, waits for
+every READY marker, and atomically publishes the START release marker.
 Each worker is the fixed Artisan command, so Laravel has already booted before
 it announces readiness.
 
@@ -10,7 +10,7 @@ it announces readiness.
 Test -> RaceBuilder -> RaceOrchestrator
                          |
                          +-> plan.json
-                         +-> local Symfony process or signed Redis control
+                         +-> local Symfony processes
                                +-> worker p1 -> HTTP Kernel or Queue Worker -> result
                                +-> worker p2 -> HTTP Kernel or Queue Worker -> result
                                +-> worker pN -> HTTP Kernel or Queue Worker -> result
@@ -30,30 +30,14 @@ Test -> RaceBuilder -> RaceOrchestrator
 - A malformed or partial timeline line is reported as a warning without discarding other valid evidence.
 - A failed or timed-out run is retained. A clean run is removed by default.
 
-The backend is selected once from `raceproof.coordinator.driver` (published as
-`RACEPROOF_COORDINATOR_DRIVER`) through a fail-closed resolver. Parent
-orchestration, child workers, Doctor, cleanup, and artifact reporting consume
-the same backend-neutral contract. Worker command arguments contain only the run
-and participant identifiers plus the non-secret driver name used for a
-fail-fast parent/worker parity check. Backend paths and connection credentials
-are never passed on the command line.
-
-`file` remains the default. It retains the permission-restricted directory
-layout, requires an absolute non-root path, and assumes every worker can access
-the same local filesystem. `redis` uses a named Laravel Redis connection, a
-bounded namespace and TTL, atomic Lua transitions, first-writer results, and a
-monotonic event sequence. Reads do not extend retention; state-changing writes
-do. Both drivers expose the same health, retained-run discovery, cleanup, and
-bounded artifact contract.
-
-Worker transport is selected independently through
-`raceproof.worker_transport.driver`. `local` remains the default and creates
-managed Symfony processes. `remote` requires the Redis coordinator, a static
-agent allowlist, a strong shared secret, and live TTL-bound heartbeats. The
-parent sends only canonical signed start/stop envelopes; agents atomically
-claim them once, enforce capacity, and launch the same local worker command.
-Secrets and arbitrary commands never enter the message. See
-[remote worker transport](remote-workers.md).
+Coordination uses local files under `raceproof.coordinator.path`. The path
+must be absolute and not a filesystem root, the directory layout is
+permission-restricted, and every worker must see the same local filesystem.
+Parent orchestration, child workers, Doctor, cleanup, and artifact reporting use
+the same store, which provides health checks, retained-run discovery, cleanup,
+and bounded artifact references. Worker command arguments contain only the run
+and participant identifiers; the coordinator path is never passed on the command
+line.
 
 ## Queue execution
 
@@ -62,10 +46,10 @@ the selected connection, bounded retry policy, and exact participant-to-job
 class manifest; the parent-local factory and serialized job payloads never
 enter the plan.
 
-The dispatcher accepts only clearable database or Redis connections, creates
-one random run-scoped queue per participant, verifies it empty, and pushes
-exactly one distinct validated `ShouldQueue` object. Each participant worker
-reserves its own job before READY, waits at START, and invokes it through
+The dispatcher accepts only clearable database or Redis queue connections,
+creates one random run-scoped queue per participant, verifies it empty, and
+pushes exactly one distinct validated `ShouldQueue` object. Each participant
+worker reserves its own job before READY, waits at START, and invokes it through
 Laravel's native `Worker::process()` lifecycle. Retries remain bounded by both
 the RaceProof attempt policy and the overall run deadline.
 
@@ -76,12 +60,9 @@ uniqueness, chain/batch, or job-owned retry semantics fail closed. See
 
 ## Timing semantics
 
-Local workers record `hrtime(true)` immediately before invoking the HTTP
-kernel or queued job. Remote workers bracket one Redis `TIME` sample with their local
-monotonic clock, reject an excessive synchronization RTT, and align subsequent
-monotonic timestamps to the shared sample. Duration remains monotonic and
-start-spread evidence has one low-latency reference, but network asymmetry still
-limits precision. Cross-region timing and exact schedule claims are unsupported.
+Workers record `hrtime(true)` immediately before invoking the HTTP kernel or
+queued job. All workers run on one host, so durations and start-spread evidence
+share one monotonic clock. Exact schedule claims are unsupported.
 
 ## Participant bootstrap
 
@@ -95,18 +76,14 @@ Application instrumentation belongs to the zero-framework `raceproof/runtime` pa
 
 ## Worker lifecycle
 
-The orchestrator creates workers through a fail-closed transport resolver and
-observes its own deadlines through an injectable monotonic clock. Local
-production uses Symfony Process; remote production uses authenticated Redis
-controls plus independently supervised agents. Deterministic tests use
-in-memory processes, control planes, and clocks.
+The orchestrator creates workers through a worker process factory and observes
+its own deadlines through an injectable monotonic clock. Production uses Symfony
+Process. Deterministic tests use in-memory processes and clocks.
 
 - A worker is not settled merely because `isRunning()` becomes false; the parent always calls `wait()` to drain output and reap it.
 - Spawn failures stop and wait for every worker that already started.
 - Run timeouts stop every running worker and then wait for all participants before collecting results.
 - Worker stdout/stderr evidence is byte-bounded by `raceproof.capture.worker_output_bytes`.
-- Remote agent capacity, heartbeats, controls, shutdown acknowledgement,
-  stdout/stderr, replay state, and retention are separately bounded.
 
 ## Failure semantics
 

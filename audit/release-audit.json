@@ -182,43 +182,32 @@
         },
         {
             "id": "coordination-integrity",
-            "scope": "Fail-closed backend selection, parent/worker parity, credential-safe process arguments, atomic file and Redis transitions, bounded Redis retention, ordered timeline recovery, and backend-neutral cleanup boundaries.",
+            "scope": "Parent and worker processes share one file coordinator, credential-safe process arguments, atomic file transitions, ordered timeline recovery, and cleanup boundaries.",
             "mutation_hotspot": true,
             "sources": [
                 "src/Contracts/CoordinatorStore.php",
-                "src/Coordination/CoordinatorResolver.php",
-                "src/Coordination/FileCoordinatorStore.php",
-                "src/Coordination/LaravelRedisClient.php",
-                "src/Coordination/RedisCoordinatorStore.php"
+                "src/Coordination/FileCoordinatorStore.php"
             ],
             "tests": [
-                {
-                    "file": "tests/Unit/CoordinatorResolverTest.php",
-                    "method": "test_it_rejects_unknown_driver_configuration_without_echoing_it"
-                },
                 {
                     "file": "tests/Unit/SymfonyWorkerProcessFactoryTest.php",
                     "method": "test_it_builds_a_managed_process_for_the_fixture_application"
                 },
                 {
-                    "file": "tests/Integration/ConsoleCommandsTest.php",
-                    "method": "test_doctor_rejects_an_unknown_coordinator_without_exposing_configuration"
-                },
-                {
-                    "file": "tests/Integration/ConsoleCommandsTest.php",
-                    "method": "test_worker_rejects_a_parent_driver_mismatch_before_reading_the_plan"
+                    "file": "tests/Integration/CoordinatorSelectionTest.php",
+                    "method": "test_parent_resolves_the_configured_file_backend"
                 },
                 {
                     "file": "tests/Integration/CoordinatorSelectionTest.php",
-                    "method": "test_unsupported_driver_fails_before_worker_factory_resolution"
-                },
-                {
-                    "file": "tests/Integration/CoordinatorSelectionTest.php",
-                    "method": "test_parent_resolves_the_configured_redis_backend_without_connecting"
+                    "method": "test_removed_coordinator_and_transport_settings_are_ignored"
                 },
                 {
                     "file": "tests/Integration/ConsoleCommandsTest.php",
-                    "method": "test_doctor_redacts_redis_connection_failures"
+                    "method": "test_doctor_reports_an_invalid_coordinator_path_as_a_failed_check"
+                },
+                {
+                    "file": "tests/Integration/ConsoleCommandsTest.php",
+                    "method": "test_worker_reports_an_invalid_coordinator_path_before_reading_the_plan"
                 },
                 {
                     "file": "tests/Unit/FileCoordinatorStoreTest.php",
@@ -245,92 +234,8 @@
                     "method": "test_concurrent_writers_produce_complete_independent_json_lines"
                 },
                 {
-                    "file": "tests/Unit/RedisCoordinatorStoreTest.php",
-                    "method": "test_it_coordinates_an_idempotent_run_with_ordered_evidence_and_cleanup"
-                },
-                {
-                    "file": "tests/Unit/RedisCoordinatorStoreTest.php",
-                    "method": "test_run_creation_is_collision_safe"
-                },
-                {
-                    "file": "tests/Unit/RedisCoordinatorStoreTest.php",
-                    "method": "test_client_failures_are_generic_and_do_not_disclose_credentials"
-                },
-                {
                     "file": "tests/Unit/CoordinatorStoreContractTest.php",
-                    "method": "test_backends_share_the_same_observable_lifecycle"
-                },
-                {
-                    "file": "tests/Redis/RedisCoordinatorStoreTest.php",
-                    "method": "test_real_redis_lifecycle_is_atomic_bounded_and_cleanup_safe"
-                }
-            ]
-        },
-        {
-            "id": "remote-worker-transport",
-            "scope": "Fail-closed transport selection, authenticated expiring controls, atomic replay protection, bounded routing/capacity/liveness/shutdown/output, Redis-aligned timing, and independent-agent evidence.",
-            "mutation_hotspot": true,
-            "sources": [
-                "src/Execution/WorkerTransportResolver.php",
-                "src/Remote/RemoteWorkerConfiguration.php",
-                "src/Remote/RemoteControlMessageCodec.php",
-                "src/Remote/RedisWorkerControlPlane.php",
-                "src/Remote/RemoteWorkerProcess.php",
-                "src/Remote/RemoteWorkerAgent.php",
-                "src/Remote/RedisSynchronizedParticipantClock.php"
-            ],
-            "tests": [
-                {
-                    "file": "tests/Unit/WorkerTransportResolverTest.php",
-                    "method": "test_remote_transport_rejects_the_file_coordinator_before_container_resolution"
-                },
-                {
-                    "file": "tests/Unit/RemoteWorkerConfigurationTest.php",
-                    "method": "test_it_rejects_invalid_configuration_without_echoing_values"
-                },
-                {
-                    "file": "tests/Unit/RemoteControlMessageCodecTest.php",
-                    "method": "test_it_rejects_malformed_tampered_or_misrouted_messages"
-                },
-                {
-                    "file": "tests/Unit/RemoteControlMessageCodecTest.php",
-                    "method": "test_it_rejects_expired_future_and_overlong_lifetime_messages"
-                },
-                {
-                    "file": "tests/Unit/RedisWorkerControlPlaneTest.php",
-                    "method": "test_it_dispatches_claims_runs_and_finishes_a_worker_once"
-                },
-                {
-                    "file": "tests/Unit/RedisWorkerControlPlaneTest.php",
-                    "method": "test_signed_stop_cancels_an_unclaimed_start_and_replay_cannot_launch_it"
-                },
-                {
-                    "file": "tests/Unit/RemoteWorkerProcessTest.php",
-                    "method": "test_wait_is_bounded_when_an_agent_never_reaches_terminal_state"
-                },
-                {
-                    "file": "tests/Integration/RemoteWorkerAgentTest.php",
-                    "method": "test_stop_controls_take_priority_and_stop_a_running_worker"
-                },
-                {
-                    "file": "tests/Integration/RemoteWorkerAgentTest.php",
-                    "method": "test_it_does_not_acknowledge_a_stop_after_losing_the_local_process_handle"
-                },
-                {
-                    "file": "tests/Integration/RemoteWorkerAgentTest.php",
-                    "method": "test_capacity_is_bounded_and_queued_starts_are_not_dropped"
-                },
-                {
-                    "file": "tests/Unit/RedisSynchronizedParticipantClockTest.php",
-                    "method": "test_it_aligns_a_monotonic_clock_to_one_bounded_redis_time_sample"
-                },
-                {
-                    "file": "tests/Redis/RemoteWorkerControlPlaneTest.php",
-                    "method": "test_real_redis_authentication_replay_lifecycle_and_ttl_are_atomic"
-                },
-                {
-                    "file": "tests/ConsumerApp/tests/Feature/ConsumerAcceptanceTest.php",
-                    "method": "test_real_consumer_install_auth_cli_and_race_workflow"
+                    "method": "test_the_store_follows_the_observable_lifecycle"
                 }
             ]
         },

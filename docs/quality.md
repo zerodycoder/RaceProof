@@ -17,12 +17,9 @@ Every pull request must pass:
 - documented installation into a fresh Laravel 13 skeleton on PHP 8.3 and 8.5
   plus the five-minute guide's broken and fixed races, and on PHP 8.5 the queue
   race guide's broken and fixed coupon races;
-- a real single-node Redis coordinator contract plus an independent
-  multi-process consumer using that backend;
 - native database/Redis queue races with isolated cleanup and payload-free
-  evidence;
-- an authenticated remote-control contract plus the same consumer race through
-  two independently running, capacity-bounded agents;
+  evidence, including an independent multi-process consumer against a real
+  single-node Redis service;
 - independent consumer smoke acceptance on GitHub-hosted macOS and Windows;
 - at least 90% executable-line coverage;
 - at least 80% strict covered-code mutation score across the selected
@@ -40,13 +37,11 @@ and file-backed SQLite; they do not constitute native
 MySQL/PostgreSQL release evidence or upgrade either platform's documented
 support level.
 
-`composer test:mutation` requires Xdebug or PCOV and mutates nineteen explicitly
+`composer test:mutation` requires Xdebug or PCOV and mutates twelve explicitly
 selected files: the environment/database/redaction fail-closed boundaries,
-worker process and orchestration lifecycle, coordinator selection,
-file/Redis coordination integrity, authenticated remote transport selection,
-message/configuration/control-state/process boundaries, queue specification,
-connection/job validation, dispatch/execution lifecycle, and stable report
-projection. The command uses
+worker process and orchestration lifecycle, file coordination integrity, queue
+specification, connection/job validation, dispatch/execution lifecycle, and
+stable report projection. The command uses
 repository-relative paths so it
 selects the same files on Windows and POSIX shells. It uses only covered lines,
 fails below 80%, and does not ignore an empty mutation set. A second fail-closed
@@ -104,13 +99,10 @@ The isolated consumer job also requires a clean tracked fixture after its real
 worker, scaffold, session, and run-artifact cleanup paths run. Generated consumer
 state may not be hidden by accepting a dirty worktree.
 
-The Redis job additionally generates its remote authentication secret at
-runtime, starts two registered agent processes, waits for Doctor to verify both
-heartbeats, executes the isolated consumer workflow through the remote
-transport, and retains agent logs, Doctor JSON, and JUnit evidence for 30 days.
-The same job repeats the consumer's native queued-job invariant through Redis
-and retains bounded payload-free queue evidence. This proves the bounded
-Ubuntu/single-node topology only.
+The Redis job repeats the isolated consumer workflow with the consumer's native
+queued-job invariant on a real Redis queue and retains bounded payload-free
+queue evidence for 30 days. This proves the bounded Ubuntu/single-node topology
+only.
 
 The final `release-audit` CI job depends on every PHP/Laravel, coverage,
 targeted-mutation, Linux/macOS/Windows consumer, fresh-skeleton, Redis,

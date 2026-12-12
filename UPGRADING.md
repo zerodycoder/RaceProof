@@ -22,7 +22,10 @@ be stated explicitly when true.
 
 ### From 1.0.0-beta.3 to 1.0
 
-RaceProof Studio is removed to keep the package small.
+RaceProof Studio, the remote worker transport, and the Redis coordinator are
+removed to keep the package small.
+
+#### Studio
 
 - Required changes: remove `raceproof:studio`, `raceproof:reports`, and
   `raceproof:clean --studio` from scripts and CI steps. These commands and the
@@ -36,10 +39,43 @@ RaceProof Studio is removed to keep the package small.
   or written. Delete it.
 - Inspect failures in the console failure report, the retained run artifacts,
   and the [JSON and JUnit reporters](docs/reporters.md).
-- Deprecated paths: none. Studio is removed without a deprecation period.
+
+#### Remote workers and the Redis coordinator
+
+- Required changes: stop every `raceproof:worker-agent` process and remove it
+  from scripts, CI steps, and process supervisors. The command no longer
+  exists. Workers always run as local processes on the machine that runs the
+  test, and they always coordinate through local files under
+  `raceproof.coordinator.path`.
+- Configuration: delete the `worker_transport` block and the `driver` and
+  `redis` keys of the `coordinator` block from a published
+  `config/raceproof.php`. Remove `RACEPROOF_COORDINATOR_DRIVER`,
+  `RACEPROOF_REDIS_CONNECTION`, `RACEPROOF_REDIS_NAMESPACE`,
+  `RACEPROOF_REDIS_TTL_SECONDS`, `RACEPROOF_REDIS_POLL_INTERVAL_MS`,
+  `RACEPROOF_WORKER_TRANSPORT`, and every `RACEPROOF_REMOTE_*` variable from
+  `.env`, `.env.testing`, and CI settings. They are ignored now, so a setup
+  that still selects `redis` or `remote` runs with local files and local
+  workers instead of failing.
+- RaceProof no longer reads, cleans, or writes the keys that the Redis
+  coordinator and remote agents stored. They expire at the TTL that was
+  configured for them.
+- Doctor no longer reports a `worker-transport` check. Drop that ID from any
+  script that reads `raceproof:doctor --json`.
+- Queue races are unchanged. A `redis` queue connection is configured in
+  `config/queue.php`, not through the removed coordinator settings, and keeps
+  working. The package no longer requires `illuminate/redis`; Laravel
+  applications already include it.
+
+#### Deprecation and rollback
+
+- Deprecated paths: none. Studio, remote workers, and the Redis coordinator are
+  removed without a deprecation period.
 - Rollback: require both packages at `1.0.0-beta.3` again. A published
-  configuration without the `studio` block stays valid there and keeps Studio
-  disabled.
+  configuration without the `studio` and `worker_transport` blocks stays valid
+  there. If the published `coordinator` block no longer has its `driver` key,
+  put back `'driver' => env('RACEPROOF_COORDINATOR_DRIVER', 'file'),` or
+  republish the configuration, because 1.0.0-beta.3 fails every race without
+  it.
 
 ### From 1.0.0-beta.2 to 1.0.0-beta.3
 
@@ -72,8 +108,7 @@ Pass the dedicated connection to `RaceBuilder::queue()` and keep job-owned
 connection, queue, delay, uniqueness, encryption, chain/batch, after-commit,
 retry, and timeout policy out of the participating jobs. Configure the bounded
 RaceProof policy with `queueAttempts()` instead. Review
-[the queue race guide](docs/queue-races.md) before enabling Redis or remote
-agents.
+[the queue race guide](docs/queue-races.md) before enabling a Redis queue.
 
 To roll back, stop creating queue races, allow active runs to settle, clear only
 recorded run-scoped queues if automated cleanup failed, and return those tests
@@ -124,6 +159,9 @@ previous count and the risky report for race-only tests.
 
 ### Coordinator driver configuration
 
+This section applies up to 1.0.0-beta.3. The `driver` and `redis` keys were
+removed before 1.0; see [From 1.0.0-beta.3 to 1.0](#from-100-beta3-to-10).
+
 The default coordinator remains local files and requires no application change
 when the published configuration is current:
 
@@ -154,6 +192,9 @@ cache, and rerun Doctor; otherwise the Redis keys expire at their bounded TTL.
 
 ### Worker transport configuration
 
+This section applies up to 1.0.0-beta.3. The remote worker transport was
+removed before 1.0; see [From 1.0.0-beta.3 to 1.0](#from-100-beta3-to-10).
+
 The default worker transport remains local Symfony processes, so existing
 applications require no migration:
 
@@ -170,9 +211,9 @@ Remote execution is opt-in and requires the Redis coordinator, a strong secret,
 and a static agent list. Older published configuration files must be republished
 or manually aligned with `config/raceproof.php` before setting
 `RACEPROOF_WORKER_TRANSPORT=remote`; every missing or malformed bound fails
-before orchestration. Follow [the remote worker guide](docs/remote-workers.md)
-for the complete keys, agent startup, secret rotation, timing limits, and CI
-preflight.
+before orchestration. The remote worker guide that described the complete keys,
+agent startup, secret rotation, timing limits, and CI preflight was removed
+with the transport.
 
 To roll back worker placement, stop new runs, let active remote workers settle,
 set `RACEPROOF_WORKER_TRANSPORT=local`, stop agents, clear configuration caches,

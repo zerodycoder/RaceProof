@@ -5,24 +5,18 @@ declare(strict_types=1);
 namespace RaceProof\Laravel\Tests\Integration;
 
 use Illuminate\Console\Command;
-use Illuminate\Contracts\Redis\Connection as RedisConnection;
-use Illuminate\Contracts\Redis\Factory as RedisFactory;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 use RaceProof\Laravel\Contracts\CoordinatorStore;
 use RaceProof\Laravel\Contracts\ParticipantBootstrap;
 use RaceProof\Laravel\Contracts\RequestExecutor;
-use RaceProof\Laravel\Contracts\WorkerProcessFactory;
-use RaceProof\Laravel\Coordination\CoordinatorResolver;
 use RaceProof\Laravel\Coordination\FileCoordinatorStore;
-use RaceProof\Laravel\Coordination\RedisCoordinatorStore;
 use RaceProof\Laravel\Data\BootstrapSpec;
 use RaceProof\Laravel\Data\ParticipantContext;
 use RaceProof\Laravel\Data\ParticipantResult;
 use RaceProof\Laravel\Data\RacePlan;
 use RaceProof\Laravel\Data\RequestSpec;
 use RaceProof\Laravel\Data\TimelineEvent;
-use RaceProof\Laravel\Execution\WorkerTransportResolver;
 use RaceProof\Runtime\Checkpoint;
 use RuntimeException;
 
@@ -37,8 +31,6 @@ final class ConsoleCommandsTest extends TestCase
         $this->coordinatorPath = dirname(__DIR__, 2).'/build/console-command-tests/'.bin2hex(random_bytes(8));
         $this->app['config']->set('raceproof.coordinator.path', $this->coordinatorPath);
         $this->app->forgetInstance(FileCoordinatorStore::class);
-        $this->app->forgetInstance(RedisCoordinatorStore::class);
-        $this->app->forgetInstance(CoordinatorResolver::class);
         $this->app->forgetInstance(CoordinatorStore::class);
     }
 
@@ -76,7 +68,7 @@ final class ConsoleCommandsTest extends TestCase
 
         self::assertSame(1, $payload['schema_version']);
         self::assertTrue($payload['ok']);
-        self::assertCount(6, $payload['checks']);
+        self::assertCount(5, $payload['checks']);
         self::assertSame(
             [
                 'environment-safety',
@@ -84,7 +76,6 @@ final class ConsoleCommandsTest extends TestCase
                 'proc-open',
                 'php-binary',
                 'coordinator-writable',
-                'worker-transport',
             ],
             array_column($payload['checks'], 'id'),
         );
@@ -106,75 +97,20 @@ final class ConsoleCommandsTest extends TestCase
         self::assertStringContainsString('RaceProof is disabled', $payload['checks'][0]['message']);
     }
 
-    public function test_doctor_rejects_an_unknown_coordinator_without_exposing_configuration(): void
+    public function test_doctor_reports_an_invalid_coordinator_path_as_a_failed_check(): void
     {
-        $secret = 'redis://raceproof:super-secret@example.test';
-        $this->app['config']->set('raceproof.coordinator.driver', $secret);
-        $this->app->forgetInstance(CoordinatorResolver::class);
+        $this->app['config']->set('raceproof.coordinator.path', 'relative/raceproof');
+        $this->app->forgetInstance(FileCoordinatorStore::class);
         $this->app->forgetInstance(CoordinatorStore::class);
 
         self::assertSame(Command::FAILURE, Artisan::call('raceproof:doctor', ['--json' => true]));
 
-        $output = Artisan::output();
-        $payload = json_decode($output, true, 32, JSON_THROW_ON_ERROR);
+        $payload = json_decode(Artisan::output(), true, 32, JSON_THROW_ON_ERROR);
         $coordinator = $payload['checks'][4];
 
         self::assertSame('coordinator-writable', $coordinator['id']);
         self::assertSame('fail', $coordinator['status']);
-        self::assertStringContainsString('configuration is unsupported', $coordinator['message']);
-        self::assertStringNotContainsString($secret, $output);
-        self::assertStringNotContainsString('super-secret', $output);
-    }
-
-    public function test_doctor_redacts_redis_connection_failures(): void
-    {
-        $secret = 'redis://raceproof:super-secret@example.test';
-        $this->app->instance(RedisFactory::class, new FailingRedisFactory($secret));
-        $this->app['config']->set('raceproof.coordinator.driver', 'redis');
-        $this->app['config']->set('raceproof.coordinator.redis.connection', 'default');
-        $this->app['config']->set('raceproof.coordinator.redis.namespace', 'raceproof-test');
-        $this->app->forgetInstance(RedisCoordinatorStore::class);
-        $this->app->forgetInstance(CoordinatorResolver::class);
-        $this->app->forgetInstance(CoordinatorStore::class);
-
-        self::assertSame(Command::FAILURE, Artisan::call('raceproof:doctor', ['--json' => true]));
-
-        $output = Artisan::output();
-        $payload = json_decode($output, true, 32, JSON_THROW_ON_ERROR);
-        $coordinator = $payload['checks'][4];
-
-        self::assertSame('coordinator-writable', $coordinator['id']);
-        self::assertSame('fail', $coordinator['status']);
-        self::assertStringContainsString('unavailable or misconfigured', $coordinator['message']);
-        self::assertStringNotContainsString($secret, $output);
-        self::assertStringNotContainsString('super-secret', $output);
-    }
-
-    public function test_doctor_rejects_unknown_worker_transport_without_exposing_configuration(): void
-    {
-        $secret = 'https://user:super-secret@example.test';
-        $this->app['config']->set('raceproof.worker_transport.driver', $secret);
-        $this->app->forgetInstance(WorkerTransportResolver::class);
-        $this->app->forgetInstance(WorkerProcessFactory::class);
-
-        self::assertSame(Command::FAILURE, Artisan::call('raceproof:doctor', ['--json' => true]));
-
-        $output = Artisan::output();
-        $payload = json_decode($output, true, 32, JSON_THROW_ON_ERROR);
-        $transport = $payload['checks'][5];
-
-        self::assertSame('worker-transport', $transport['id']);
-        self::assertSame('fail', $transport['status']);
-        self::assertStringContainsString('configuration is unsupported', $transport['message']);
-        self::assertStringNotContainsString($secret, $output);
-        self::assertStringNotContainsString('super-secret', $output);
-    }
-
-    public function test_worker_agent_requires_bounded_options_before_remote_configuration_resolution(): void
-    {
-        $this->artisan('raceproof:worker-agent')
-            ->expectsOutputToContain('valid registered agent ID')
-            ->assertExitCode(Command::INVALID);
+        self::assertStringContainsString('must be absolute', $coordinator['message']);
     }
 
     public function test_doctor_self_test_uses_a_separate_bounded_child_process(): void
@@ -196,8 +132,8 @@ final class ConsoleCommandsTest extends TestCase
             $payload = json_decode(Artisan::output(), true, 32, JSON_THROW_ON_ERROR);
 
             self::assertTrue($payload['ok']);
-            self::assertSame('laravel-child-process', $payload['checks'][6]['id']);
-            self::assertSame('pass', $payload['checks'][6]['status']);
+            self::assertSame('laravel-child-process', $payload['checks'][5]['id']);
+            self::assertSame('pass', $payload['checks'][5]['status']);
         } finally {
             $this->app->setBasePath($basePath);
             $this->removeDirectory($directory);
@@ -235,17 +171,11 @@ final class ConsoleCommandsTest extends TestCase
             self::assertStringContainsString("'self_test_timeout_ms' => 15_000", (string) file_get_contents($target));
             self::assertStringContainsString("'self_test_output_bytes' => 65_536", (string) file_get_contents($target));
             self::assertStringContainsString(
-                "'driver' => env('RACEPROOF_COORDINATOR_DRIVER', 'file')",
+                "'path' => storage_path('framework/raceproof')",
                 (string) file_get_contents($target),
             );
-            self::assertStringContainsString(
-                "'connection' => env('RACEPROOF_REDIS_CONNECTION', 'default')",
-                (string) file_get_contents($target),
-            );
-            self::assertStringContainsString(
-                "'ttl_seconds' => (int) env('RACEPROOF_REDIS_TTL_SECONDS', 86_400)",
-                (string) file_get_contents($target),
-            );
+            self::assertStringNotContainsString('RACEPROOF_COORDINATOR_DRIVER', (string) file_get_contents($target));
+            self::assertStringNotContainsString('worker_transport', (string) file_get_contents($target));
             self::assertSame("EXISTING_VALUE=preserved\n", file_get_contents($environment));
         } finally {
             $this->app->useConfigPath($configPath);
@@ -273,14 +203,17 @@ final class ConsoleCommandsTest extends TestCase
         $this->artisan('raceproof:worker')->assertExitCode(Command::INVALID);
     }
 
-    public function test_worker_rejects_a_parent_driver_mismatch_before_reading_the_plan(): void
+    public function test_worker_reports_an_invalid_coordinator_path_before_reading_the_plan(): void
     {
+        $this->app['config']->set('raceproof.coordinator.path', 'relative/raceproof');
+        $this->app->forgetInstance(FileCoordinatorStore::class);
+        $this->app->forgetInstance(CoordinatorStore::class);
+
         $this->artisan('raceproof:worker', [
             '--run' => str_repeat('a', 32),
             '--participant' => 'p1',
-            '--driver' => 'redis',
         ])
-            ->expectsOutputToContain('does not match the parent process')
+            ->expectsOutputToContain('must be absolute')
             ->assertExitCode(Command::FAILURE);
     }
 
@@ -295,7 +228,6 @@ final class ConsoleCommandsTest extends TestCase
         $this->artisan('raceproof:worker', [
             '--run' => $plan->runId,
             '--participant' => 'p1',
-            '--driver' => 'file',
         ])->assertExitCode(Command::SUCCESS);
 
         $results = $store->results($plan->runId);
@@ -324,7 +256,6 @@ final class ConsoleCommandsTest extends TestCase
         $this->artisan('raceproof:worker', [
             '--run' => $plan->runId,
             '--participant' => 'p1',
-            '--driver' => 'file',
         ])->assertExitCode(Command::FAILURE);
 
         $results = $store->results($plan->runId);
@@ -347,7 +278,6 @@ final class ConsoleCommandsTest extends TestCase
         $this->artisan('raceproof:worker', [
             '--run' => $plan->runId,
             '--participant' => 'p1',
-            '--driver' => 'file',
         ])->assertExitCode(Command::FAILURE);
 
         $results = $store->results($plan->runId);
@@ -407,29 +337,5 @@ final class FailingParticipantBootstrap implements ParticipantBootstrap
     public function bootstrap(ParticipantContext $context, array $configuration): void
     {
         throw new RuntimeException('bootstrap failed token=bootstrap-secret');
-    }
-}
-
-final readonly class FailingRedisFactory implements RedisFactory
-{
-    public function __construct(private string $message) {}
-
-    public function connection($name = null): RedisConnection
-    {
-        return new FailingRedisConnection($this->message);
-    }
-}
-
-final readonly class FailingRedisConnection implements RedisConnection
-{
-    public function __construct(private string $message) {}
-
-    public function subscribe($channels, \Closure $callback): void {}
-
-    public function psubscribe($channels, \Closure $callback): void {}
-
-    public function command($method, array $parameters = []): never
-    {
-        throw new RuntimeException($this->message);
     }
 }

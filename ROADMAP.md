@@ -76,9 +76,13 @@ reporters.
 
 ### Enterprise foundations â€” pre-adoption hardening
 
-- [x] Backend-neutral coordinator lifecycle with fail-closed driver selection
-- [x] Redis coordination with atomic operations, namespaces, TTLs, and CI
-- [x] Remote worker transport with authenticated, bounded control messages
+Redis coordination and the remote worker transport shipped in 1.0.0-beta.2
+and were removed before 1.0 to keep the package small. Workers run as local
+processes and coordinate through local files.
+
+- [x] Backend-neutral coordinator lifecycle with fail-closed driver selection (driver selection was removed before 1.0 with the Redis coordinator)
+- [x] ~~Redis coordination with atomic operations, namespaces, TTLs, and CI~~ (removed before 1.0)
+- [x] ~~Remote worker transport with authenticated, bounded control messages~~ (removed before 1.0)
 - [x] Queue race orchestration with explicit job and retry invariants
 - [ ] Interleaving exploration and exact schedule controls with honest limits
 
@@ -88,7 +92,7 @@ capability requires its own evidence before support claims expand.
 
 ## Enterprise sequencing
 
-Pluggable file/Redis coordination, local/remote worker transport, and bounded
-database/Redis queue races now share orchestration, worker boot, diagnostics,
-cleanup, and evidence semantics. Schedule exploration remains separate so it
-can be reviewed, rolled back, and evidenced independently.
+Bounded database/Redis queue races share orchestration, worker boot,
+diagnostics, cleanup, and evidence semantics with HTTP races. Schedule
+exploration remains separate so it can be reviewed, rolled back, and evidenced
+independently.

@@ -514,11 +514,6 @@ final class LifecycleCoordinatorStore implements CoordinatorStore
 
     public ?RacePlan $createdPlan = null;
 
-    public function driver(): string
-    {
-        return 'memory';
-    }
-
     public function healthCheck(): void {}
 
     public function retainedRunIds(): array
