@@ -87,7 +87,7 @@ $result
 ```
 
 For a copy-ready broken-to-fixed walkthrough, use the
-[five-minute guide](docs/five-minute-guide.md).
+[getting-started guide](docs/getting-started.md).
 
 ## Queue the same critical section
 
@@ -111,7 +111,7 @@ $result = race()
 
 Database and Redis queue drivers are supported through isolated run-scoped
 queues. Job cardinality, retry policy, cleanup, reporting, and unsupported job
-shapes fail closed. See the [queue race guide](docs/queue-races.md) for the
+shapes fail closed. See the [queue race guide](docs/queues.md) for the
 configuration and safety contract.
 
 ## Install
@@ -142,7 +142,7 @@ php artisan make:race-test InventoryOversell /api/checkout --participants=3
 php artisan test --filter=InventoryOversellTest
 ```
 
-See [testing workflows](docs/testing-workflows.md) for PHPUnit and Pest details.
+See [writing tests](docs/writing-tests.md) for PHPUnit and Pest details.
 
 To contribute from source:
 
@@ -154,12 +154,12 @@ composer check
 ```
 
 Maintainers can also run `composer consumer:check` to install and exercise
-RaceProof inside an [isolated Laravel application](docs/consumer-acceptance.md).
+RaceProof inside an [isolated Laravel application](docs/maintainers/testing.md).
 The consumer app verifies package discovery, participant/authentication modes,
 a real database race, and CLI workflows without relying on the package's
 Testbench bootstrap.
 
-See [runtime checkpoint deployment](docs/runtime-checkpoints.md) before adding
+See [checkpoints](docs/checkpoints.md) before adding
 instrumentation to production code.
 
 ## How it works
@@ -202,8 +202,8 @@ $result = race()
 
 All participant specs are validated before orchestration and cross the process
 boundary as JSON - never serialized closures. Read the
-[request and authentication guide](docs/participant-specs.md) and
-[bootstrap guide](docs/participant-bootstrap.md) for merge rules and security
+[request and authentication guide](docs/writing-tests.md#different-requests-per-participant) and
+[bootstrap guide](docs/writing-tests.md#bootstrap-a-participant) for merge rules and security
 boundaries.
 
 ## Assertions and evidence
@@ -228,7 +228,7 @@ $result->failureReport();
 ```
 
 Human, JSON, and JUnit reporters all use one versioned, bounded, redacted report
-model. See [evidence reporters](docs/reporters.md) for CI examples and the JSON
+model. See [reports](docs/reports.md) for CI examples and the JSON
 v1 contract.
 
 ## Safety model
@@ -247,8 +247,8 @@ RaceProof fails closed:
 
 Use a dedicated disposable database. Do not combine multi-process tests with
 transaction-based test traits: workers cannot see the parent's uncommitted
-records. The [production safety guide](docs/production-safety.md) and
-[database guide](docs/database-testing.md) contain the full operating contract.
+records. The [safety guide](docs/safety.md) and
+[database guide](docs/database.md) contain the full operating contract.
 
 ## Support matrix
 
@@ -266,7 +266,7 @@ records. The [production safety guide](docs/production-safety.md) and
 | Queue races | Database and single-node Redis 7.4 queues continuously verified on Linux |
 
 The exact compatibility promise is maintained in
-[the platform matrix](docs/platform-support.md).
+[the safety and support guide](docs/safety.md#platforms).
 
 ## Examples
 
@@ -282,15 +282,15 @@ standalone documentation snippets.
 
 Start with the [documentation map](docs/README.md), or jump directly to:
 
-- [Five-minute guide](docs/five-minute-guide.md)
-- [Architecture](docs/architecture.md)
-- [Queue races](docs/queue-races.md)
-- [PHPUnit and Pest workflows](docs/testing-workflows.md)
+- [Getting started](docs/getting-started.md)
+- [Architecture](docs/maintainers/architecture.md)
+- [Queue races](docs/queues.md)
+- [PHPUnit and Pest workflows](docs/writing-tests.md)
 - [Troubleshooting](docs/troubleshooting.md)
-- [Public API contract](docs/public-api.md)
-- [Versioning and upgrades](docs/versioning.md)
-- [Release runbook](docs/releasing.md)
-- [Known limitations](docs/known-limitations.md)
+- [Public API contract](docs/maintainers/api-and-versioning.md)
+- [Versioning and upgrades](docs/maintainers/api-and-versioning.md#versioning)
+- [Release runbook](docs/maintainers/releasing.md)
+- [Known limitations](docs/troubleshooting.md#limits)
 
 ## Project status
 
@@ -299,13 +299,13 @@ evidence, and release automation are implemented, and the beta packages are
 published. 1.0 ships after the final audit and a release candidate; the stable
 release stays blocked until a real upgrade from the published beta is verified.
 
-See the [roadmap](ROADMAP.md) and the [pre-release audit](docs/release-audit.md)
+See the [roadmap](ROADMAP.md) and the [pre-release audit](docs/maintainers/release-audit.md)
 for the machine-checked status.
 
 ## Contributing
 
 Focused issues and pull requests are welcome. Before opening one, read
-[CONTRIBUTING.md](CONTRIBUTING.md), the [quality policy](docs/quality.md), and
+[CONTRIBUTING.md](CONTRIBUTING.md), the [quality policy](docs/maintainers/testing.md), and
 the [code of conduct](CODE_OF_CONDUCT.md).
 
 For security reports, follow [SECURITY.md](SECURITY.md). Do not disclose a
@@ -316,6 +316,6 @@ vulnerability in a public issue.
 RaceProof is open source under the [MIT License](LICENSE). You may use, modify,
 distribute, sublicense, and sell copies, including commercially. Copies or
 substantial portions must keep the copyright and permission notice. The
-software is provided without warranty. See the
-[plain-language licensing guide](docs/licensing.md) for contribution and
+software is provided without warranty. See
+[CONTRIBUTING.md](CONTRIBUTING.md#licensing) for contribution and
 redistribution notes.

@@ -1,0 +1,79 @@
+# Checkpoints
+
+```php
+race_point('oversell-read');
+
+// The same call:
+RaceProof\Runtime\Checkpoint::sync('oversell-read');
+```
+
+A checkpoint is a named place in your application code. In a race, each worker
+stops there until every participant has reached it, then all of them continue:
+
+```php
+race()
+    ->participants(2)
+    ->postJson('/api/oversell/broken')
+    ->releaseWhenAllReach('oversell-read')
+    ->run();
+```
+
+Without `releaseWhenAllReach()`, workers only start together. Call it once for
+each checkpoint name a race uses. A worker that reaches a name the race did not
+register throws `InvalidRacePlan` (`Checkpoint [...] was reached but not
+registered with releaseWhenAllReach().`). In an HTTP race, Laravel's exception
+handler renders that like any other exception, usually as a 500 response.
+
+Put the checkpoint right after the read whose value can go stale and before the
+write that depends on it. If a participant returns or throws before the
+checkpoint, the others wait until the run timeout (`raceproof.runner.run_timeout_ms`,
+15 seconds by default). `race_point()` takes an optional second argument, a
+timeout in milliseconds for that checkpoint. Names may contain letters, digits,
+`.`, `_` and `-`. After release, the operating system and the database decide
+the order; a checkpoint makes the overlap happen, it does not replay a schedule.
+
+## Install the runtime in production
+
+`race_point()` and `Checkpoint` live in `raceproof/runtime`, a separate package
+from `raceproof/laravel`. If your application code calls them, require the
+runtime directly:
+
+```bash
+composer require raceproof/runtime:^1.0.0-beta.3@beta
+composer require raceproof/laravel:^1.0.0-beta.3@beta --dev
+```
+
+Do not rely on `raceproof/laravel` pulling the runtime in. `composer install
+--no-dev` removes packages that only a dev dependency needs, and production
+would then fail on an undefined function. Applications without checkpoints only
+need `raceproof/laravel` in `require-dev`.
+
+## What a checkpoint does in production
+
+Nothing. Outside a RaceProof worker, `race_point()` returns at once. The runtime
+needs only PHP 8.2. It has no Laravel code and no commands, starts no
+processes, opens no files or network connections, and does not read
+environment variables, headers or request input.
+
+Only the RaceProof worker command turns checkpoints on, by installing a handler
+in its own process memory after it has checked its environment and plan. A
+header or an environment variable cannot turn them on. `Checkpoint::active()`
+tells you whether a handler is installed.
+
+To check a deployment, run `composer install --no-dev` and call a code path that
+contains a checkpoint. It must load and return immediately.
+
+## Why a separate package
+
+Installing all of `raceproof/laravel` in production would work, since it does
+nothing unless enabled, but it ships process handling and console commands an
+application does not need there. Guarding every call with
+`function_exists('race_point')` is easy to get wrong, and a helper copied into
+the application would drift. Both packages are released together with the same
+version, and `raceproof/laravel` requires that runtime version or a later
+compatible one.
+
+If application code still calls the old `RaceProof\Laravel\Facades\RacePoint`
+facade, replace it with `race_point()` or `Checkpoint::sync()`, require the
+runtime, and then move `raceproof/laravel` to `require-dev`. Calls guarded with
+`function_exists('race_point')` can drop the guard once the runtime is required.

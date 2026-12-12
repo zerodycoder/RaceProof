@@ -29,7 +29,7 @@ package discovery, authentication, real workers, and CLI commands without
 relying on the package's own Testbench bootstrap or development autoloading.
 
 `composer skeleton:check` installs both packages into a freshly created Laravel
-13 skeleton with the documented constraints and runs the five-minute guide and,
+13 skeleton with the documented constraints and runs the getting-started guide and,
 on PHP 8.4 or newer, the queue race guide, so new framework or Symfony majors
 cannot silently break first-time installation or the published examples.
 It needs network access to Packagist.
@@ -37,7 +37,7 @@ It needs network access to Packagist.
 CI also runs `composer release:dry-run`, which builds each package twice,
 compares hashes, installs the artifact pair in a clean Composer project, and
 checks the production no-op runtime contract. Changes to frozen symbols must
-follow [the public API review process](docs/public-api.md).
+follow [the public API review process](docs/maintainers/api-and-versioning.md).
 
 Before pushing, scan both current files and reachable Git history with a current
 Gitleaks release:
@@ -75,10 +75,6 @@ terminal output or claim results that the fixture does not prove.
 5. Update user-facing documentation and `CHANGELOG.md` when behavior changes.
 6. Open a draft pull request, complete the template, and wait for CI.
 
-Contributions are distributed under the project's
-[MIT License](docs/licensing.md). Submit only material you have the right to
-license.
-
 Concurrency fixes need two kinds of evidence:
 
 - a deterministic broken case that demonstrates the invariant violation; and
@@ -94,6 +90,15 @@ Public APIs require tests, documentation, and a compatibility note.
 Serialization formats shared with workers are treated as
 compatibility-sensitive. Do not refresh the API baseline merely to make CI pass;
 review the SemVer impact first.
+
+## Licensing
+
+RaceProof is released under the [MIT License](LICENSE). By submitting a
+contribution, you agree that it is distributed under that license. Submit only
+code, documentation, images or test data that you have the right to contribute.
+Dependencies and development tools keep their own licenses. Copies of RaceProof
+must keep the copyright and permission notice; the release archives of both
+packages include `LICENSE`.
 
 ## Reporting security issues
 

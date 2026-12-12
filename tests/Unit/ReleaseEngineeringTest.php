@@ -139,8 +139,8 @@ final class ReleaseEngineeringTest extends TestCase
 
         try {
             self::assertNotFalse($laravelZip->locateName('LICENSE'));
-            self::assertNotFalse($laravelZip->locateName('docs/public-api.md'));
-            self::assertNotFalse($laravelZip->locateName('docs/release-audit.md'));
+            self::assertNotFalse($laravelZip->locateName('docs/maintainers/api-and-versioning.md'));
+            self::assertNotFalse($laravelZip->locateName('docs/maintainers/release-audit.md'));
             self::assertNotFalse($laravelZip->locateName('stubs/race-test.phpunit.php.stub'));
             self::assertNotFalse($laravelZip->locateName('tools/api/public-api.json'));
             self::assertNotFalse($laravelZip->locateName('tools/audit/release-audit.json'));
@@ -250,7 +250,7 @@ final class ReleaseEngineeringTest extends TestCase
 
     public function test_release_runbook_bootstraps_runtime_before_packagist_registration(): void
     {
-        $runbook = file_get_contents(dirname(__DIR__, 2).'/docs/releasing.md');
+        $runbook = file_get_contents(dirname(__DIR__, 2).'/docs/maintainers/releasing.md');
 
         self::assertIsString($runbook);
         self::assertStringContainsString(

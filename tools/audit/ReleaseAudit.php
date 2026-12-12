@@ -75,7 +75,7 @@ final class ReleaseAudit
         $lines = [
             '# Pre-release audit status',
             '',
-            'This is a reproducible pre-release audit, not stable-release approval. It inventories executable controls, supported evidence, policies, artifact checks, and unresolved external gates from [`tools/audit/release-audit.json`](../tools/audit/release-audit.json).',
+            'This is a reproducible pre-release audit, not stable-release approval. It inventories executable controls, supported evidence, policies, artifact checks, and unresolved external gates from [`tools/audit/release-audit.json`](../../tools/audit/release-audit.json).',
             '',
             'Audit definition prepared: '.self::stringField($audit, 'prepared_on'),
             '',
@@ -126,7 +126,7 @@ final class ReleaseAudit
         $lines[] = '';
         $lines[] = 'GitHub-hosted macOS and native Windows runners continuously execute the independent PHP 8.4 consumer smoke. Database release evidence remains specific to Ubuntu.';
         $lines[] = '';
-        $lines[] = 'The exact meaning and boundaries of these levels are in [the compatibility policy](compatibility.md).';
+        $lines[] = 'The exact meaning and boundaries of these levels are in [the compatibility policy](../safety.md#platforms).';
         $lines[] = '';
         $lines[] = '## Published policies';
         $lines[] = '';
@@ -138,7 +138,11 @@ final class ReleaseAudit
                 throw new RuntimeException('Validated policy path unexpectedly changed type.');
             }
 
-            $relativePath = str_starts_with($path, 'docs/') ? substr($path, 5) : '../'.$path;
+            $relativePath = match (true) {
+                str_starts_with($path, 'docs/maintainers/') => substr($path, 17),
+                str_starts_with($path, 'docs/') => '../'.substr($path, 5),
+                default => '../../'.$path,
+            };
             $lines[] = sprintf('| %s | [`%s`](%s) |', str_replace('_', ' ', $name), $path, $relativePath);
         }
 

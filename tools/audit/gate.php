@@ -9,7 +9,7 @@ require_once __DIR__.'/ReleaseAudit.php';
 
 $audit = ReleaseAudit::load($root.'/tools/audit/release-audit.json');
 $errors = ReleaseAudit::stableGateErrors($root, $audit);
-$auditReport = file_get_contents($root.'/docs/release-audit.md');
+$auditReport = file_get_contents($root.'/docs/maintainers/release-audit.md');
 
 if (! is_string($auditReport) || $auditReport !== ReleaseAudit::render($audit)) {
     $errors[] = 'The generated pre-release audit report is stale.';

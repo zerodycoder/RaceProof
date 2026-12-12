@@ -167,7 +167,7 @@ jobs:
           extensions: pdo_sqlite
           tools: composer:v2
 
-      - name: Install the documented packages into a fresh Laravel 13 skeleton and run the five-minute guide
+      - name: Install the documented packages into a fresh Laravel 13 skeleton and run the getting-started guide
         run: composer skeleton:check
       - name: Verify the skeleton check leaves tracked files untouched
         run: git diff --exit-code

@@ -19,7 +19,7 @@ final class ReleaseAuditTest extends TestCase
 
         self::assertSame([], ReleaseAudit::validationErrors($root, $audit));
         self::assertSame(
-            file_get_contents($root.'/docs/release-audit.md'),
+            file_get_contents($root.'/docs/maintainers/release-audit.md'),
             ReleaseAudit::render($audit),
         );
 

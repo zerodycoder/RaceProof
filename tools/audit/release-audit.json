@@ -476,11 +476,11 @@
         }
     ],
     "policies": {
-        "compatibility": "docs/compatibility.md",
+        "compatibility": "docs/safety.md",
         "upgrade": "UPGRADING.md",
         "security": "SECURITY.md",
-        "maintenance": "docs/maintenance.md",
-        "known_limitations": "docs/known-limitations.md"
+        "maintenance": "docs/maintainers/releasing.md",
+        "known_limitations": "docs/troubleshooting.md"
     },
     "matrix": {
         "php_ci": [

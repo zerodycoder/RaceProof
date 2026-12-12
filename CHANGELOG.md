@@ -31,6 +31,12 @@
   (three for the broken job, one for the fixed job).
 - The fresh-skeleton check also runs the queue race guide's broken and fixed
   races on PHP 8.4 or newer, against a separate SQLite queue database.
+- Merged the documentation into eight guides in `docs/` (getting started,
+  writing tests, checkpoints, queue races, reports, database setup,
+  troubleshooting, safety and support) and maintainer notes in
+  `docs/maintainers/`. The generated release audit moved to
+  `docs/maintainers/release-audit.md`, and the runtime package ADR and RFC are
+  summarized in the architecture notes.
 
 ## [1.0.0-beta.3] - 2026-12-01
 

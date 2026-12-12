@@ -16,10 +16,10 @@ if ($errors !== []) {
 }
 
 $expectedReport = ReleaseAudit::render($audit);
-$actualReport = file_get_contents($root.'/docs/release-audit.md');
+$actualReport = file_get_contents($root.'/docs/maintainers/release-audit.md');
 
 if (! is_string($actualReport) || $actualReport !== $expectedReport) {
-    fwrite(STDERR, "docs/release-audit.md is stale. Run `composer release:audit-report`.\n");
+    fwrite(STDERR, "docs/maintainers/release-audit.md is stale. Run `composer release:audit-report`.\n");
     exit(1);
 }
 

@@ -1,29 +1,20 @@
-# Troubleshooting decision guide
+# Troubleshooting
 
-Start with the earliest failing phase. Later symptoms are often consequences of
-an earlier setup problem.
+Start with the first thing that fails. Later errors are often caused by an
+earlier setup problem.
 
-## 1. Does `raceproof:doctor --self-test` pass?
+## Run Doctor
 
-- **No — environment rejected:** confirm `APP_ENV=testing`,
-  `RACEPROOF_ENABLED=true`, and that the package is not running in production.
-- **No — database rejected:** use a disposable database, enable the exact
-  one-name allowlist, close any parent transaction, and replace SQLite
-  `:memory:` with the production engine or a file-backed smoke database.
-- **Yes:** continue to worker startup.
+```bash
+php artisan raceproof:doctor --self-test --env=testing
+```
 
-`--self-test` launches a separate Laravel CLI process, so it also catches PHP
-binary, application bootstrap, package discovery, and child-process
-configuration failures. Add `--json` for a schema-v1 diagnostic that contains
-check identifiers and redacted failure messages without dumping environment
-variables.
-
-The coordinator check resolves the file coordinator through the same container
-path used by parent and worker processes and writes a probe file. A relative or
-filesystem-root `raceproof.coordinator.path` fails this check, and so does a
-directory that cannot be created or written.
-
-The JSON shape is intentionally small and versioned:
+Doctor checks the environment and database guards, `proc_open`, the PHP binary
+and that the run directory (`raceproof.coordinator.path`) can be written.
+`--self-test` also boots a second Laravel process the way a worker does, so it
+catches problems with the PHP binary, package discovery or configuration that
+only show up in child processes. `--json` prints check IDs and redacted
+messages, without environment values:
 
 ```json
 {
@@ -40,85 +31,110 @@ The JSON shape is intentionally small and versioned:
 }
 ```
 
-## 2. Do all workers become ready?
+The check IDs are `environment-safety`, `database-safety`, `proc-open`,
+`php-binary`, `coordinator-writable` and, with `--self-test`,
+`laravel-child-process`.
 
-- **A worker exits before READY:** inspect its bounded stderr/stdout and retained
-  timeline. Run the same `PHP_BINARY` and Artisan command outside the test.
-- **Spawn timeout with no worker output:** verify `proc_open`, the PHP executable,
-  file permissions, antivirus/process policy, and that Composer dependencies are
-  installed for the worker process.
-- **Worker cannot read the plan:** clear stale Laravel configuration caches and
-  ensure the parent CLI and worker CLI load the same environment and
-  `raceproof.coordinator.path`.
-- **Only Windows fails:** use an absolute PHP path, avoid shell-only quoting,
-  reproduce with `php artisan raceproof:doctor --self-test`, and compare the
-  public `platform-smoke (windows-latest)` job. Package maintainers can run
-  `composer consumer:check` from a RaceProof source checkout; native Windows
-  remains experimental.
+## RaceProof refuses to start
 
-For queue races, READY means the worker has reserved its exact run-scoped job:
+`RaceProof is disabled.` or `RaceProof only runs in testing by default.` The
+process does not run with `APP_ENV=testing`. Run the tests or Doctor with the
+testing environment and set `RACEPROOF_ENABLED=true`. In production RaceProof
+never runs. See [safety](safety.md).
 
-- **Connection rejected before the factory runs:** select an explicitly
-  configured clearable `database` or `redis` queue connection; `sync`, `null`,
-  custom, and unavailable drivers are unsupported.
-- **Job shape rejected:** return one new plain `ShouldQueue` object per
-  participant and remove job-owned connection, queue, delay, uniqueness,
-  encryption, chain/batch, after-commit, and retry/timeout policy.
-- **No queued job available:** verify the queue table/broker is shared with
-  worker CLI processes, the jobs migration is committed, and no external worker
-  consumes the random `raceproof:<run-id>:pN` queues.
-- **Unexpected class or retry policy:** clear stale configuration/autoload
-  caches and ensure every worker runs the same reviewed code.
-- **Cleanup failed:** retain the result, resolve only its exact run-scoped queue
-  names, fix backend connectivity, and clear those names without flushing the
-  connection. See [queue races](queue-races.md).
+`RaceProof cannot start while the test connection has an open transaction.`
+Remove `RefreshDatabase`, `DatabaseTransactions` or any open transaction from
+the test and commit your setup first.
 
-## 3. Do all workers reach the checkpoint?
+`Database [...] is not in RACEPROOF_ALLOWED_DATABASES.` Compare `DB_DATABASE`
+with the allowlist character by character; for SQLite, use the file path. Do
+not turn the check off to make a test pass. See [database setup](database.md).
 
-- **No:** the route may return, throw, authorize, or branch before
-  `race_point()`. Use per-participant reports to identify the divergent worker.
-- **Checkpoint name mismatch:** names are exact and must be registered with
-  `releaseWhenAllReach()`.
-- **Runtime checkpoint is inactive:** verify `raceproof/runtime` is installed in
-  the application containing the checkpoint and that the worker boots the same
-  code revision.
+`SQLite in-memory databases cannot be shared by RaceProof worker processes.`
+Use a SQLite file or a server database.
 
-## 4. Can workers see the same data?
+`could not find driver` Enable `pdo_mysql` or `pdo_pgsql` for the PHP binary
+that runs the tests.
 
-- **Parent sees rows, workers do not:** remove `RefreshDatabase`,
-  `DatabaseTransactions`, or any open parent transaction; commit setup first.
-- **Parent config works, workers use defaults:** move `DB_*`, auth, tenant, and
-  other process-wide settings into environment/config loaded during worker boot,
-  or use a participant bootstrap.
-- **Connection refused:** containers may be reachable from the host but not from
-  the worker's network namespace. Test the exact `DB_HOST` and port from PHP.
+## Workers do not get ready
 
-## 5. Is the race reproducible?
+`Worker [p1] exited before the start barrier` ends with the worker's output,
+cut to `capture.worker_output_bytes`. If that is not enough, run Doctor with
+`--self-test`, which starts a child process the same way, and check the
+application log.
 
-- **Broken case sometimes passes:** move the checkpoint directly after the stale
-  read and require every participant at the barrier. Do not add sleeps as a
-  substitute for coordination.
-- **Fixed case has the right statuses but wrong state:** assert the database
-  invariant and every side effect. HTTP counts are not proof.
-- **Deadlock/timeout differs by engine:** assert portable outcomes and invariants,
-  not vendor-specific exception text. See [database testing](database-testing.md).
+`Only 0/2 workers became ready before the spawn timeout.` Check that
+`proc_open` is enabled, the PHP binary works, Composer dependencies are
+installed, and nothing (antivirus, process policy) blocks new processes.
+`raceproof.runner.spawn_timeout_ms` is 10 seconds by default.
 
-## 6. Did a worker authenticate as expected?
+`Race plan [...] does not exist.` The worker looked in another run directory.
+Clear Laravel's config cache (`php artisan config:clear`) and make sure the test
+and the workers load the same environment and `raceproof.coordinator.path`.
 
-- inspect the per-participant request/auth specification;
-- remember that sessions, guard tokens, and Sanctum tokens must exist in shared
-  persisted state before workers start;
-- do not log raw cookies or tokens; reporters redact known patterns but cannot
-  classify every application secret.
+On Windows, use an absolute PHP path and reproduce with Doctor first. Windows
+support is experimental.
 
-## 7. What evidence should be retained?
+## Workers do not reach the checkpoint
 
-- use the human report for a concise local failure;
-- publish JSON or JUnit only as restricted, short-lived CI artifacts;
-- keep `plan.json` private because workers require exact credentials;
-- run `raceproof:clean` only after resolving the intended test run and reviewing
-  which retained artifacts will be removed.
+The route may return, throw or fail authorization before `race_point()`. Look
+at each participant's status in the failure report. Checkpoint names must match
+exactly, and the runtime package must be installed in the application that
+calls `race_point()`. A run that waits at a checkpoint until it times out shows
+the checkpoint as `blocked` in the failure report.
 
-If the earliest failing phase remains unclear, open a GitHub issue with the
-RaceProof version, PHP/Laravel versions, OS, database engine, sanitized human
-report, and a minimal route/test reproduction.
+## Workers do not see the same data
+
+If the test sees rows and the workers do not, an open transaction or a
+`RefreshDatabase` trait is hiding them. If workers use different settings than
+the test, the settings came from `config()->set()`; move them to the
+environment or a [bootstrap class](writing-tests.md#bootstrap-a-participant).
+If a database in Docker is reachable from your shell but not from the workers,
+test the exact `DB_HOST` and port from PHP.
+
+## The broken test sometimes passes
+
+Move the checkpoint directly after the read that goes stale, and make sure
+every participant reaches it. Do not use `sleep()` instead of a checkpoint.
+If the fixed test has the right statuses but wrong data, assert the database
+state and every side effect, not only status codes.
+
+## Authentication does not work in workers
+
+Sessions, guard tokens and Sanctum tokens must be saved in shared storage before
+`run()`. Check the participant's request settings in
+[writing tests](writing-tests.md#authentication). Do not log raw cookies or
+tokens.
+
+## Queue races
+
+`Queue races require an explicitly configured database or redis queue
+connection.` The connection, or `queue.default`, uses another driver.
+`Queue jobs must not define their own ...` The job sets its own connection,
+queue, delay, retry or timeout policy; see [queues](queues.md#rules). A job that
+is never reserved usually means the `jobs` table is missing, the workers use
+another database, or an outside `queue:work` took the `raceproof:<run-id>:pN`
+job.
+
+## Limits
+
+RaceProof holds workers at the start and at checkpoints. After release, the
+operating system and the database decide the order. It cannot find races on its
+own, replay an exact schedule, or prove that a race does not exist. It is a tool
+for regression tests, not for load tests or benchmarks.
+
+All workers run on the machine that runs the test and share one local run
+directory. If the host dies during a run, remove what is left with
+`php artisan raceproof:clean`.
+
+Queue races support Laravel's `database` and single-node `redis` queues only,
+with the job rules in [queues](queues.md#rules). Queue statuses such as `204`
+are RaceProof's own outcome codes, not HTTP responses.
+
+Redaction catches known credential patterns, not every secret in your
+application. See [what RaceProof writes to disk](safety.md#what-raceproof-writes-to-disk).
+
+If you still cannot find the cause, open a GitHub issue with the RaceProof, PHP
+and Laravel versions, the OS, the PHP binary path, whether the project sits on a
+network drive, the database, the failure report with secrets removed, and a
+small route and test that show the problem.

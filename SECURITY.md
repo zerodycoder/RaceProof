@@ -41,5 +41,5 @@ database writes are treated as high priority.
 
 Release and CI workflows pin third-party actions to full commits, audit locked
 Composer dependencies, and keep publication credentials in a protected release
-environment. See [the maintenance policy](docs/maintenance.md) and
-[known limitations](docs/known-limitations.md).
+environment. See [the maintenance policy](docs/maintainers/releasing.md#maintenance) and
+[known limitations](docs/troubleshooting.md#limits).

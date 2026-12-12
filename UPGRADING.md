@@ -12,8 +12,8 @@ and Packagist; `v1.0.0-beta.1` is the first real upgrade baseline. Stable v1 is 
   frozen v1 contract.
 - Treat JSON and timeline `schema_version` independently from the Composer
   package version.
-- Review [the frozen public API](docs/public-api.md), [versioning policy](docs/versioning.md),
-  and [runtime deployment guide](docs/runtime-checkpoints.md) before adopting a
+- Review [the frozen public API](docs/maintainers/api-and-versioning.md), [versioning policy](docs/maintainers/api-and-versioning.md#versioning),
+  and [checkpoint guide](docs/checkpoints.md) before adopting a
   pre-release.
 
 Every future release section must list required code/configuration changes,
@@ -38,7 +38,7 @@ removed to keep the package small.
   directory (`storage/framework/raceproof-studio` by default) is no longer read
   or written. Delete it.
 - Inspect failures in the console failure report, the retained run artifacts,
-  and the [JSON and JUnit reporters](docs/reporters.md).
+  and the [JSON and JUnit reporters](docs/reports.md).
 
 #### Remote workers and the Redis coordinator
 
@@ -108,7 +108,7 @@ Pass the dedicated connection to `RaceBuilder::queue()` and keep job-owned
 connection, queue, delay, uniqueness, encryption, chain/batch, after-commit,
 retry, and timeout policy out of the participating jobs. Configure the bounded
 RaceProof policy with `queueAttempts()` instead. Review
-[the queue race guide](docs/queue-races.md) before enabling a Redis queue.
+[the queue race guide](docs/queues.md) before enabling a Redis queue.
 
 To roll back, stop creating queue races, allow active runs to settle, clear only
 recorded run-scoped queues if automated cleanup failed, and return those tests
@@ -242,5 +242,5 @@ archives, locks, and evidence stay outside version control.
 This is a repeatable rehearsal of the control, not final stable-candidate
 evidence. The release PR must rerun it on the exact candidate commit and version,
 review the applicable migration and rollback notes, and only then update the
-[pre-release audit](docs/release-audit.md). Repackaging one source tree as both
+[pre-release audit](docs/maintainers/release-audit.md). Repackaging one source tree as both
 the baseline and candidate remains prohibited.

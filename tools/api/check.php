@@ -120,7 +120,7 @@ if ($expected !== $snapshot) {
         fwrite(STDERR, "+ {$added}\n");
     }
 
-    fwrite(STDERR, "Review the change against docs/versioning.md, then intentionally refresh tools/api/public-api.json.\n");
+    fwrite(STDERR, "Review the change against docs/maintainers/api-and-versioning.md, then intentionally refresh tools/api/public-api.json.\n");
     exit(1);
 }
 

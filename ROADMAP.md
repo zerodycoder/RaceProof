@@ -75,7 +75,7 @@ reporters.
 - [ ] ~~Public beta evidence and adoption gates~~ (dropped before 1.0; 1.0 ships after the final audit and a release candidate instead)
 - [ ] Final security, compatibility, reliability, and documentation audit
 
-### Enterprise foundations â€” pre-adoption hardening
+### Enterprise foundations - pre-adoption hardening
 
 Redis coordination and the remote worker transport shipped in 1.0.0-beta.2
 and were removed before 1.0 to keep the package small. Workers run as local

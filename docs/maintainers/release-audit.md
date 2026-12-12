@@ -1,6 +1,6 @@
 # Pre-release audit status
 
-This is a reproducible pre-release audit, not stable-release approval. It inventories executable controls, supported evidence, policies, artifact checks, and unresolved external gates from [`tools/audit/release-audit.json`](../tools/audit/release-audit.json).
+This is a reproducible pre-release audit, not stable-release approval. It inventories executable controls, supported evidence, policies, artifact checks, and unresolved external gates from [`tools/audit/release-audit.json`](../../tools/audit/release-audit.json).
 
 Audit definition prepared: 2026-07-30
 
@@ -37,17 +37,17 @@ Platform levels:
 
 GitHub-hosted macOS and native Windows runners continuously execute the independent PHP 8.4 consumer smoke. Database release evidence remains specific to Ubuntu.
 
-The exact meaning and boundaries of these levels are in [the compatibility policy](compatibility.md).
+The exact meaning and boundaries of these levels are in [the compatibility policy](../safety.md#platforms).
 
 ## Published policies
 
 | Policy | Document |
 | --- | --- |
-| compatibility | [`docs/compatibility.md`](compatibility.md) |
-| upgrade | [`UPGRADING.md`](../UPGRADING.md) |
-| security | [`SECURITY.md`](../SECURITY.md) |
-| maintenance | [`docs/maintenance.md`](maintenance.md) |
-| known limitations | [`docs/known-limitations.md`](known-limitations.md) |
+| compatibility | [`docs/safety.md`](../safety.md) |
+| upgrade | [`UPGRADING.md`](../../UPGRADING.md) |
+| security | [`SECURITY.md`](../../SECURITY.md) |
+| maintenance | [`docs/maintainers/releasing.md`](releasing.md) |
+| known limitations | [`docs/troubleshooting.md`](../troubleshooting.md) |
 
 ## Artifact paths
 

@@ -15,11 +15,11 @@ if ($errors !== []) {
     exit(1);
 }
 
-$path = $root.'/docs/release-audit.md';
+$path = $root.'/docs/maintainers/release-audit.md';
 
 if (file_put_contents($path, ReleaseAudit::render($audit), LOCK_EX) === false) {
     fwrite(STDERR, "Unable to write {$path}.\n");
     exit(1);
 }
 
-fwrite(STDOUT, "Updated docs/release-audit.md.\n");
+fwrite(STDOUT, "Updated docs/maintainers/release-audit.md.\n");

@@ -11,7 +11,7 @@ use App\Models\CouponRedemption;
 use Tests\TestCase;
 
 /**
- * The broken and fixed races from docs/queue-races.md, executed inside a fresh
+ * The broken and fixed races from docs/queues.md, executed inside a fresh
  * laravel/laravel skeleton by `composer skeleton:check`.
  */
 final class CouponQueueRaceTest extends TestCase
