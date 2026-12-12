@@ -34,8 +34,8 @@ and JSON child-process modes, and verifies:
 - `raceproof:clean` removing retained run artifacts, followed by another coupon
   race.
 
-This fixture is synthetic package acceptance evidence. It does not represent an
-external adopter, beta invitation, consented case study, or a production test.
+This fixture is synthetic package acceptance evidence. It does not represent a
+real-world application or a production test.
 
 `composer release:upgrade-dry-run` copies this application without its
 dependencies, lock file, environment file, SQLite database, or RaceProof path

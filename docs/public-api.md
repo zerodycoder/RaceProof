@@ -5,7 +5,7 @@ Packagist availability is verified, but the stable compatibility guarantee
 begins at `1.0.0`; beta changes still require an explicit reviewed contract
 update.
 
-The machine-readable contract is [api/public-api.json](../api/public-api.json).
+The machine-readable contract is [tools/api/public-api.json](../tools/api/public-api.json).
 `composer api:check` reflects the installed code and fails when any frozen
 signature changes. `composer check` and both supported CI matrix jobs run that
 guard.

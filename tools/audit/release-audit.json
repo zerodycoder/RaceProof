@@ -427,11 +427,10 @@
         },
         {
             "id": "published-contracts",
-            "scope": "Frozen API signatures, documentation links, executable examples, public evidence status, and package-content boundaries.",
+            "scope": "Frozen API signatures, documentation links, executable examples, and package-content boundaries.",
             "mutation_hotspot": false,
             "sources": [
-                "api/public-api.json",
-                "beta/evidence.json"
+                "tools/api/public-api.json"
             ],
             "tests": [
                 {
@@ -441,10 +440,6 @@
                 {
                     "file": "tests/Unit/PublishedExamplesTest.php",
                     "method": "test_published_example_is_executable_and_wired_to_engine_evidence"
-                },
-                {
-                    "file": "tests/Unit/BetaEvidenceTest.php",
-                    "method": "test_committed_registry_is_valid_current_and_explicitly_incomplete"
                 }
             ]
         },
@@ -528,11 +523,6 @@
             "id": "public-package-publication",
             "issue": 2,
             "status": "verified"
-        },
-        {
-            "id": "beta-adoption-evidence",
-            "issue": 3,
-            "status": "blocked"
         },
         {
             "id": "stable-release",

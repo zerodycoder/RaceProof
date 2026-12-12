@@ -1,6 +1,6 @@
 # Pre-release audit status
 
-This is a reproducible pre-release audit, not stable-release approval. It inventories executable controls, supported evidence, policies, artifact checks, and unresolved external gates from [`audit/release-audit.json`](../audit/release-audit.json).
+This is a reproducible pre-release audit, not stable-release approval. It inventories executable controls, supported evidence, policies, artifact checks, and unresolved external gates from [`tools/audit/release-audit.json`](../tools/audit/release-audit.json).
 
 Audit definition prepared: 2026-07-30
 
@@ -15,7 +15,7 @@ Audit definition prepared: 2026-07-30
 | `queue-race-orchestration` | yes | Fail-closed database/Redis queue selection, distinct job cardinality, native bounded retries, reservation-before-release, exact run-scoped cleanup, redacted evidence, and real engine/consumer CI. | 29 |
 | `production-runtime-boundary` | yes | Capability-scoped activation and a framework-free, process-free production no-op runtime. | 2 |
 | `release-supply-chain` | yes | Reproducible consumer archives, a real published-beta upgrade rehearsal, pinned workflow actions, runtime-first publication, signatures, provenance, and clean artifact installation. | 4 |
-| `published-contracts` | no | Frozen API signatures, documentation links, executable examples, public evidence status, and package-content boundaries. | 3 |
+| `published-contracts` | no | Frozen API signatures, documentation links, executable examples, and package-content boundaries. | 2 |
 | `consumer-acceptance` | no | Clean Laravel installation, idempotent setup, child-process diagnostics, package discovery, participant identity, authentication, CLI workflows, and real HTTP/database/Redis queue races. | 4 |
 
 These entries identify mutation-sensitive branch, timeout, cleanup, redaction, serialization, and packaging decisions and bind each one to named tests. CI additionally enforces an 80% strict covered-code mutation score for twelve selected safety, redaction, worker-lifecycle, orchestration, file-coordination, queue-lifecycle, and report-projection classes through `composer test:mutation`; timeouts remain in its denominator and are never accepted as tested mutants. This remains targeted evidence, so do not claim a repository-wide mutation score.
@@ -59,7 +59,6 @@ The exact meaning and boundaries of these levels are in [the compatibility polic
 | Gate | Tracking issue | Status |
 | --- | ---: | --- |
 | `public-package-publication` | [#2](https://github.com/zerodycoder/RaceProof/issues/2) | verified |
-| `beta-adoption-evidence` | [#3](https://github.com/zerodycoder/RaceProof/issues/3) | blocked |
 | `stable-release` | [#4](https://github.com/zerodycoder/RaceProof/issues/4) | blocked |
 
-Package publication gate #2 is **verified**. Stable publication remains prohibited until beta-adoption gate #3 is verified and the published-artifact upgrade path exists. Issue #4 records the stable workflow outcome and is closed only after publication succeeds; it is reported here but is not a circular pre-publication predicate.
+Package publication gate #2 is **verified**. Stable publication remains prohibited until the published-artifact upgrade path is verified; 1.0 ships after the final audit and a release candidate. Issue #4 records the stable workflow outcome and is closed only after publication succeeds; it is reported here but is not a circular pre-publication predicate.

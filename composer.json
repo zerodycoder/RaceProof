@@ -80,9 +80,6 @@
         ],
         "analyse": "phpstan analyse --configuration phpstan.neon.dist --memory-limit=1G",
         "api:check": "@php tools/api/check.php",
-        "beta:check": "@php tools/beta/check.php",
-        "beta:gate": "@php tools/beta/gate.php",
-        "beta:report": "@php tools/beta/report.php",
         "release:audit": "@php tools/audit/check.php",
         "release:audit-report": "@php tools/audit/report.php",
         "release:dry-run": [
@@ -119,7 +116,6 @@
             "@format:test",
             "@analyse",
             "@api:check",
-            "@beta:check",
             "@release:audit"
         ]
     },

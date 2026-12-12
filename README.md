@@ -24,7 +24,7 @@ accepting an expired quote, uniqueness races, deadlocks, and lock timeouts.
 > **Release status:** [`v1.0.0-beta.3`](https://github.com/zerodycoder/RaceProof/releases/tag/v1.0.0-beta.3)
 > is the latest release of both Composer packages. It is a signed prerelease with
 > checksums, provenance, GitHub attestations, and a verified clean Packagist
-> install; stable `1.0.0` remains gated by public beta evidence.
+> install; stable `1.0.0` ships after the final audit and a release candidate.
 
 ## See the failure, then prove the fix
 
@@ -295,12 +295,12 @@ Start with the [documentation map](docs/README.md), or jump directly to:
 ## Project status
 
 The code, API guard, deterministic archives, supply-chain checks, database
-evidence, and release automation are implemented. Public package publication
-and real beta-adoption evidence remain honest external gates; stable release is
-blocked until they are complete.
+evidence, and release automation are implemented, and the beta packages are
+published. 1.0 ships after the final audit and a release candidate; the stable
+release stays blocked until a real upgrade from the published beta is verified.
 
-See the [roadmap](ROADMAP.md), [pre-release audit](docs/release-audit.md), and
-[beta evidence](docs/beta-evidence.md) for the machine-checked status.
+See the [roadmap](ROADMAP.md) and the [pre-release audit](docs/release-audit.md)
+for the machine-checked status.
 
 ## Contributing
 

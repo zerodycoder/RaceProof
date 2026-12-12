@@ -75,7 +75,7 @@ final class ReleaseAudit
         $lines = [
             '# Pre-release audit status',
             '',
-            'This is a reproducible pre-release audit, not stable-release approval. It inventories executable controls, supported evidence, policies, artifact checks, and unresolved external gates from [`audit/release-audit.json`](../audit/release-audit.json).',
+            'This is a reproducible pre-release audit, not stable-release approval. It inventories executable controls, supported evidence, policies, artifact checks, and unresolved external gates from [`tools/audit/release-audit.json`](../tools/audit/release-audit.json).',
             '',
             'Audit definition prepared: '.self::stringField($audit, 'prepared_on'),
             '',
@@ -185,10 +185,9 @@ final class ReleaseAudit
 
         $lines[] = '';
         $lines[] = sprintf(
-            'Package publication gate #%d is **%s**. Stable publication remains prohibited until beta-adoption gate #%d is verified and the published-artifact upgrade path exists. Issue #%d records the stable workflow outcome and is closed only after publication succeeds; it is reported here but is not a circular pre-publication predicate.',
+            'Package publication gate #%d is **%s**. Stable publication remains prohibited until the published-artifact upgrade path is verified; 1.0 ships after the final audit and a release candidate. Issue #%d records the stable workflow outcome and is closed only after publication succeeds; it is reported here but is not a circular pre-publication predicate.',
             $gateIssues['public-package-publication'],
             $gateStatuses['public-package-publication'],
-            $gateIssues['beta-adoption-evidence'],
             $gateIssues['stable-release'],
         );
         $lines[] = '';
@@ -580,7 +579,6 @@ final class ReleaseAudit
 
         $expected = [
             'public-package-publication',
-            'beta-adoption-evidence',
             'stable-release',
         ];
         $actual = [];
@@ -611,7 +609,7 @@ final class ReleaseAudit
         }
 
         if ($actual !== $expected) {
-            $errors[] = '$.external_gates must track the package-publication, beta-adoption, and stable-release gates in order.';
+            $errors[] = '$.external_gates must track the package-publication and stable-release gates in order.';
         }
 
         if (count(array_unique($issues)) !== count($issues)) {

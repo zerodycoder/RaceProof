@@ -19,6 +19,12 @@
   and the `illuminate/redis` dependency. Workers always run as local processes
   and coordinate through local files. Queue races on database and Redis queue
   connections are unchanged. See [UPGRADING.md](UPGRADING.md).
+- Dropped the beta adoption gate (ten invited projects and five adopters): 1.0
+  ships after the final audit and a release candidate. Removed the beta
+  evidence registry, the `beta:check`, `beta:gate`, and `beta:report` scripts,
+  the private-beta runbook and templates, and the adoption gate in the release
+  audit. Moved the public API baseline to `tools/api/public-api.json` and the
+  release audit definition to `tools/audit/release-audit.json`.
 - Rewrote the queue race guide example as a broken and a fixed coupon job. The
   previous invariant counted redeemed coupons on a single row, so it passed even
   when every job redeemed the coupon; the guide now counts redemption records

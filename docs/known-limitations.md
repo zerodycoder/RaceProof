@@ -14,15 +14,13 @@ promises and must not be overstated in release material.
   rehearses an upgrade from those Packagist packages to distinct local candidate
   artifacts, but final verification still requires the exact reviewed release
   candidate commit and version.
-- Private-beta evidence currently records 0/10 invited projects and 0/5
-  confirmed adopters.
-- Stable publication is still blocked by beta-adoption evidence and a real
-  upgrade from the published beta in
-  [`audit/release-audit.json`](../audit/release-audit.json); the package
-  publication gate is verified and the `stable-release` gate tracks the
-  eventual workflow outcome.
+- Stable publication is still blocked by a real upgrade from the published beta
+  in [`tools/audit/release-audit.json`](../tools/audit/release-audit.json); the
+  package publication gate is verified and the `stable-release` gate tracks the
+  eventual workflow outcome. 1.0 ships after the final audit and a release
+  candidate.
 
-The stable release workflow enforces the evidence and upgrade boundaries with
+The stable release workflow enforces the upgrade boundary with
 `composer release:gate`; documentation alone is not the control. The issue
 named by `stable-release` is closed only after that workflow publishes
 successfully.

@@ -141,18 +141,20 @@ final class ReleaseEngineeringTest extends TestCase
             self::assertNotFalse($laravelZip->locateName('LICENSE'));
             self::assertNotFalse($laravelZip->locateName('docs/public-api.md'));
             self::assertNotFalse($laravelZip->locateName('docs/release-audit.md'));
-            self::assertNotFalse($laravelZip->locateName('docs/templates/private-beta-invitation.md'));
-            self::assertNotFalse($laravelZip->locateName('docs/templates/private-beta-onboarding.md'));
             self::assertNotFalse($laravelZip->locateName('stubs/race-test.phpunit.php.stub'));
-            self::assertNotFalse($laravelZip->locateName('api/public-api.json'));
-            self::assertNotFalse($laravelZip->locateName('audit/release-audit.json'));
-            self::assertNotFalse($laravelZip->locateName('beta/evidence.schema.json'));
-            self::assertNotFalse($laravelZip->locateName('beta/evidence.json'));
+            self::assertNotFalse($laravelZip->locateName('tools/api/public-api.json'));
+            self::assertNotFalse($laravelZip->locateName('tools/audit/release-audit.json'));
+            self::assertFalse($laravelZip->locateName('tools/api/check.php'));
             self::assertNotFalse($laravelZip->locateName('examples/overselling/routes.php'));
 
             for ($index = 0; $index < $laravelZip->numFiles; $index++) {
                 $filename = $laravelZip->getNameIndex($index);
                 self::assertIsString($filename);
+
+                if (in_array($filename, ['tools/api/public-api.json', 'tools/audit/release-audit.json'], true)) {
+                    continue;
+                }
+
                 self::assertDoesNotMatchRegularExpression(
                     '#^(?:\\.git|\\.github|build|tests|tools|vendor)/#',
                     $filename,

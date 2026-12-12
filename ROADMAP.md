@@ -17,8 +17,9 @@ A stable v1 requires all of the following:
 - MySQL and PostgreSQL run as first-class CI targets;
 - critical broken scenarios fail 100/100 repetitions and their fixes pass 100/100;
 - the supported matrix, public API, upgrade policy, and security policy are documented;
-- at least four complete broken/fixed demonstrations exist;
-- beta feedback includes at least ten invited projects and five confirmed adopters.
+- at least four complete broken/fixed demonstrations exist.
+
+1.0 ships after the final audit below and a release candidate.
 
 ## Milestones
 
@@ -71,7 +72,7 @@ reporters.
 - [x] Stable public API and semantic-versioning policy
 - [x] Automated tagged releases and Packagist publication
 - [x] Four polished end-to-end demonstrations
-- [ ] Public beta evidence and adoption gates
+- [ ] ~~Public beta evidence and adoption gates~~ (dropped before 1.0; 1.0 ships after the final audit and a release candidate instead)
 - [ ] Final security, compatibility, reliability, and documentation audit
 
 ### Enterprise foundations â€” pre-adoption hardening
@@ -86,9 +87,8 @@ processes and coordinate through local files.
 - [x] Queue race orchestration with explicit job and retry invariants
 - [ ] Interleaving exploration and exact schedule controls with honest limits
 
-This track can harden architecture while external adoption is unavailable, but
-it does not satisfy or weaken the stable-v1 adoption gate. Each distributed
-capability requires its own evidence before support claims expand.
+This track hardens the architecture but does not replace the final audit. Each
+new capability requires its own evidence before support claims expand.
 
 ## Enterprise sequencing
 

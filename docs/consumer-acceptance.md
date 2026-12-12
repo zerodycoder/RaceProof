@@ -58,5 +58,4 @@ Process 8 while older PHP resolved Symfony Process 7. CI runs it on PHP 8.3 and
 8.5 without installing the root development dependencies.
 
 This is synthetic first-party acceptance evidence. It improves release
-confidence and developer experience, but it is intentionally not counted as
-external beta adoption or a real-world case study.
+confidence and developer experience, but it is not a real-world case study.

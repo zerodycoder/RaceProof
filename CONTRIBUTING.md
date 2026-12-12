@@ -50,11 +50,8 @@ gitleaks git .
 `.gitleaks.toml` excludes generated dependencies and build output, not source,
 configuration, documentation, fixtures, or lock files.
 
-Private-beta feedback follows [the evidence and consent runbook](docs/private-beta.md).
-Never put participant identities, contacts, repository URLs, credentials, raw
-environment dumps, or unreviewed logs in a pull request. `composer beta:check`
-validates the bounded public registry and its generated report; it does not prove
-that an invitation, adoption, consent record, or test run occurred.
+Never put credentials, raw environment dumps, or unreviewed logs in a pull
+request.
 
 README presentation assets are checked in so GitHub renders without a build
 step. To regenerate the demo GIF and social preview in a disposable Python

@@ -89,12 +89,6 @@ Laravel application, upgrades both to candidate artifacts built from the exact
 head, and repeats a bounded Doctor/runtime/race smoke. This remains rehearsal
 evidence until the final candidate version is selected and reviewed.
 
-`composer beta:check` validates the bounded, consented public evidence registry
-and verifies that its generated report is current. It deliberately does not make
-the human evidence gate pass. `composer beta:gate` remains fail-closed until the
-audited invitation, adoption, and resulting-fix thresholds in the
-[private-beta runbook](private-beta.md) are actually met.
-
 The isolated consumer job also requires a clean tracked fixture after its real
 worker, scaffold, session, and run-artifact cleanup paths run. Generated consumer
 state may not be hidden by accepting a dirty worktree.
@@ -113,7 +107,8 @@ uploads machine-readable evidence.
 See [the pre-release audit](release-audit.md).
 
 `composer release:gate` is stricter and is invoked automatically for stable
-tags. It cannot pass while the published upgrade, package publication, real beta
-evidence, or resulting-fix gates remain blocked. The `stable-release` gate in
-[`audit/release-audit.json`](../audit/release-audit.json) records the workflow
-outcome and is deliberately not a circular pre-publication predicate.
+tags. It cannot pass while the published upgrade or package publication gates
+remain blocked. The `stable-release` gate in
+[`tools/audit/release-audit.json`](../tools/audit/release-audit.json) records
+the workflow outcome and is deliberately not a circular pre-publication
+predicate.
