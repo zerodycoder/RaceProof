@@ -5,7 +5,7 @@ declare(strict_types=1);
 $root = dirname(__DIR__, 2);
 require $root.'/vendor/autoload.php';
 
-$baselinePath = $root.'/api/public-api.json';
+$baselinePath = $root.'/tools/api/public-api.json';
 $arguments = apiArguments();
 
 if (! is_file($baselinePath)) {
@@ -120,7 +120,7 @@ if ($expected !== $snapshot) {
         fwrite(STDERR, "+ {$added}\n");
     }
 
-    fwrite(STDERR, "Review the change against docs/versioning.md, then intentionally refresh api/public-api.json.\n");
+    fwrite(STDERR, "Review the change against docs/maintainers/api-and-versioning.md, then intentionally refresh tools/api/public-api.json.\n");
     exit(1);
 }
 

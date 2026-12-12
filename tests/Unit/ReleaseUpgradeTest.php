@@ -105,7 +105,7 @@ final class ReleaseUpgradeTest extends TestCase
     {
         $root = dirname(__DIR__, 2);
         $composer = UpgradeRehearsal::loadJson($root.'/composer.json');
-        $audit = UpgradeRehearsal::loadJson($root.'/audit/release-audit.json');
+        $audit = UpgradeRehearsal::loadJson($root.'/tools/audit/release-audit.json');
 
         self::assertSame(
             [

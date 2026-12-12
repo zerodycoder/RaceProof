@@ -17,8 +17,9 @@ A stable v1 requires all of the following:
 - MySQL and PostgreSQL run as first-class CI targets;
 - critical broken scenarios fail 100/100 repetitions and their fixes pass 100/100;
 - the supported matrix, public API, upgrade policy, and security policy are documented;
-- at least four complete broken/fixed demonstrations exist;
-- beta feedback includes at least ten invited projects and five confirmed adopters.
+- at least four complete broken/fixed demonstrations exist.
+
+1.0 ships after the final audit below and a release candidate.
 
 ## Milestones
 
@@ -54,11 +55,16 @@ A stable v1 requires all of the following:
 
 ### v0.5 — visual evidence
 
-- [x] Opt-in local/testing-only report archive with bounded retention
-- [x] Browser-validated responsive Studio dashboard and participant/checkpoint lanes
-- [x] Safe PHPUnit/Pest test scaffolding and report inspection commands
-- [x] Production route, read, and write rejection with redacted JSON export
-- [x] Isolated Laravel consumer acceptance for installation, auth, CLI, and Studio DX
+RaceProof Studio and its report archive shipped in this milestone and were
+removed before 1.0 to keep the package small. Failures are inspected through the
+console failure report, retained run artifacts, and the JSON and JUnit
+reporters.
+
+- [x] ~~Opt-in local/testing-only report archive with bounded retention~~ (removed before 1.0)
+- [x] ~~Browser-validated responsive Studio dashboard and participant/checkpoint lanes~~ (removed before 1.0)
+- [x] Safe PHPUnit/Pest test scaffolding and report inspection commands (the Studio report inspection commands were removed before 1.0)
+- [x] ~~Production route, read, and write rejection with redacted JSON export~~ (removed before 1.0 with Studio)
+- [x] Isolated Laravel consumer acceptance for installation, auth, CLI, and Studio DX (the Studio checks were removed before 1.0)
 - [x] Continuous macOS/Windows consumer smoke and targeted mutation-quality gates
 
 ### v1.0 — trusted stable release
@@ -66,24 +72,27 @@ A stable v1 requires all of the following:
 - [x] Stable public API and semantic-versioning policy
 - [x] Automated tagged releases and Packagist publication
 - [x] Four polished end-to-end demonstrations
-- [ ] Public beta evidence and adoption gates
+- [ ] ~~Public beta evidence and adoption gates~~ (dropped before 1.0; 1.0 ships after the final audit and a release candidate instead)
 - [ ] Final security, compatibility, reliability, and documentation audit
 
-### Enterprise foundations â€” pre-adoption hardening
+### Enterprise foundations - pre-adoption hardening
 
-- [x] Backend-neutral coordinator lifecycle with fail-closed driver selection
-- [x] Redis coordination with atomic operations, namespaces, TTLs, and CI
-- [x] Remote worker transport with authenticated, bounded control messages
+Redis coordination and the remote worker transport shipped in 1.0.0-beta.2
+and were removed before 1.0 to keep the package small. Workers run as local
+processes and coordinate through local files.
+
+- [x] Backend-neutral coordinator lifecycle with fail-closed driver selection (driver selection was removed before 1.0 with the Redis coordinator)
+- [x] ~~Redis coordination with atomic operations, namespaces, TTLs, and CI~~ (removed before 1.0)
+- [x] ~~Remote worker transport with authenticated, bounded control messages~~ (removed before 1.0)
 - [x] Queue race orchestration with explicit job and retry invariants
 - [ ] Interleaving exploration and exact schedule controls with honest limits
 
-This track can harden architecture while external adoption is unavailable, but
-it does not satisfy or weaken the stable-v1 adoption gate. Each distributed
-capability requires its own evidence before support claims expand.
+This track hardens the architecture but does not replace the final audit. Each
+new capability requires its own evidence before support claims expand.
 
 ## Enterprise sequencing
 
-Pluggable file/Redis coordination, local/remote worker transport, and bounded
-database/Redis queue races now share orchestration, worker boot, diagnostics,
-cleanup, and evidence semantics. Schedule exploration remains separate so it
-can be reviewed, rolled back, and evidenced independently.
+Bounded database/Redis queue races share orchestration, worker boot,
+diagnostics, cleanup, and evidence semantics with HTTP races. Schedule
+exploration remains separate so it can be reviewed, rolled back, and evidenced
+independently.

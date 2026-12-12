@@ -6,14 +6,14 @@ RaceProof is currently a pre-release project maintained on a best-effort basis. 
 
 General Laravel application debugging, database schema design, and production load testing are outside the project's support scope unless they demonstrate a RaceProof defect.
 
-Before opening a bug, follow the [troubleshooting decision guide](docs/troubleshooting.md)
-and include the evidence requested by the [platform support matrix](docs/platform-support.md).
+Before opening a bug, follow the [troubleshooting guide](docs/troubleshooting.md)
+and include the details listed at its end.
 Ubuntu Linux is the continuously verified target. WSL2 is a primary development
 target, macOS is best-effort compatible, and native Windows remains experimental.
 Those levels do not imply support for an untested database or PHP/Laravel version.
 
-The [compatibility policy](docs/compatibility.md) defines the supported
-language/framework/database combinations. The [maintenance policy](docs/maintenance.md)
+The [support policy](docs/safety.md#supported-versions) defines the supported
+language/framework/database combinations. The [maintenance policy](docs/maintainers/releasing.md#maintenance)
 defines supported lines, dependency handling, deprecation, and end of support.
-Review [known limitations](docs/known-limitations.md) before treating a request
+Review [known limitations](docs/troubleshooting.md#limits) before treating a request
 as a product defect.

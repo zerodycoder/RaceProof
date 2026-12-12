@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Steps 3 and 4 of docs/five-minute-guide.md, executed inside a fresh
+ * Steps 3 and 4 of docs/getting-started.md, executed inside a fresh
  * laravel/laravel skeleton by `composer skeleton:check`.
  */
 final class OversellingRaceTest extends TestCase

@@ -10,7 +10,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 
-/** The fixed job from docs/queue-races.md. */
+/** The fixed job from docs/queues.md. */
 final class RedeemCoupon implements ShouldQueue
 {
     use Queueable;

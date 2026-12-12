@@ -139,21 +139,22 @@ final class ReleaseEngineeringTest extends TestCase
 
         try {
             self::assertNotFalse($laravelZip->locateName('LICENSE'));
-            self::assertNotFalse($laravelZip->locateName('docs/public-api.md'));
-            self::assertNotFalse($laravelZip->locateName('docs/release-audit.md'));
-            self::assertNotFalse($laravelZip->locateName('docs/templates/private-beta-invitation.md'));
-            self::assertNotFalse($laravelZip->locateName('docs/templates/private-beta-onboarding.md'));
-            self::assertNotFalse($laravelZip->locateName('resources/views/studio.php'));
+            self::assertNotFalse($laravelZip->locateName('docs/maintainers/api-and-versioning.md'));
+            self::assertNotFalse($laravelZip->locateName('docs/maintainers/release-audit.md'));
             self::assertNotFalse($laravelZip->locateName('stubs/race-test.phpunit.php.stub'));
-            self::assertNotFalse($laravelZip->locateName('api/public-api.json'));
-            self::assertNotFalse($laravelZip->locateName('audit/release-audit.json'));
-            self::assertNotFalse($laravelZip->locateName('beta/evidence.schema.json'));
-            self::assertNotFalse($laravelZip->locateName('beta/evidence.json'));
+            self::assertNotFalse($laravelZip->locateName('tools/api/public-api.json'));
+            self::assertNotFalse($laravelZip->locateName('tools/audit/release-audit.json'));
+            self::assertFalse($laravelZip->locateName('tools/api/check.php'));
             self::assertNotFalse($laravelZip->locateName('examples/overselling/routes.php'));
 
             for ($index = 0; $index < $laravelZip->numFiles; $index++) {
                 $filename = $laravelZip->getNameIndex($index);
                 self::assertIsString($filename);
+
+                if (in_array($filename, ['tools/api/public-api.json', 'tools/audit/release-audit.json'], true)) {
+                    continue;
+                }
+
                 self::assertDoesNotMatchRegularExpression(
                     '#^(?:\\.git|\\.github|build|tests|tools|vendor)/#',
                     $filename,
@@ -220,10 +221,7 @@ final class ReleaseEngineeringTest extends TestCase
         self::assertStringContainsString('composer update --with', $testsWorkflow);
         self::assertStringContainsString('--with-all-dependencies', $testsWorkflow);
         self::assertStringNotContainsString('composer require --no-update', $testsWorkflow);
-        self::assertStringContainsString('RACEPROOF_WORKER_TRANSPORT: remote', $testsWorkflow);
-        self::assertStringContainsString('raceproof:worker-agent', $testsWorkflow);
-        self::assertStringContainsString('openssl rand -hex 32', $testsWorkflow);
-        self::assertStringContainsString('remote-worker-transport-evidence', $testsWorkflow);
+        self::assertStringContainsString("RACEPROOF_REDIS_QUEUE_TEST: '1'", $testsWorkflow);
         self::assertStringContainsString('SHA256SUMS.asc', $workflow);
         self::assertStringContainsString('provenance.json.asc', $workflow);
 
@@ -252,7 +250,7 @@ final class ReleaseEngineeringTest extends TestCase
 
     public function test_release_runbook_bootstraps_runtime_before_packagist_registration(): void
     {
-        $runbook = file_get_contents(dirname(__DIR__, 2).'/docs/releasing.md');
+        $runbook = file_get_contents(dirname(__DIR__, 2).'/docs/maintainers/releasing.md');
 
         self::assertIsString($runbook);
         self::assertStringContainsString(

@@ -25,7 +25,7 @@ return [
             'busy_timeout' => 10_000,
             'journal_mode' => 'WAL',
             'synchronous' => 'NORMAL',
-            // See docs/queue-races.md: concurrent releases need immediate transactions.
+            // See docs/queues.md: concurrent releases need immediate transactions.
             'transaction_mode' => 'IMMEDIATE',
         ],
     ],

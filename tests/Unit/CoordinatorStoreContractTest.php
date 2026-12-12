@@ -9,12 +9,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RaceProof\Laravel\Contracts\CoordinatorStore;
 use RaceProof\Laravel\Coordination\FileCoordinatorStore;
-use RaceProof\Laravel\Coordination\RedisCoordinatorStore;
 use RaceProof\Laravel\Data\ParticipantResult;
 use RaceProof\Laravel\Data\RacePlan;
 use RaceProof\Laravel\Data\RequestSpec;
 use RaceProof\Laravel\Data\TimelineEvent;
-use RaceProof\Laravel\Tests\Support\InMemoryRedisClient;
 
 final class CoordinatorStoreContractTest extends TestCase
 {
@@ -29,21 +27,10 @@ final class CoordinatorStoreContractTest extends TestCase
                 self::removeDirectory($path);
             },
         ];
-
-        yield 'redis' => [
-            static fn (): CoordinatorStore => new RedisCoordinatorStore(
-                new InMemoryRedisClient,
-                'default',
-                'raceproof-contract',
-                60,
-                1,
-            ),
-            static function (): void {},
-        ];
     }
 
     #[DataProvider('stores')]
-    public function test_backends_share_the_same_observable_lifecycle(
+    public function test_the_store_follows_the_observable_lifecycle(
         Closure $factory,
         Closure $cleanup,
     ): void {

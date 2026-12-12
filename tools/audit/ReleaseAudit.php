@@ -75,7 +75,7 @@ final class ReleaseAudit
         $lines = [
             '# Pre-release audit status',
             '',
-            'This is a reproducible pre-release audit, not stable-release approval. It inventories executable controls, supported evidence, policies, artifact checks, and unresolved external gates from [`audit/release-audit.json`](../audit/release-audit.json).',
+            'This is a reproducible pre-release audit, not stable-release approval. It inventories executable controls, supported evidence, policies, artifact checks, and unresolved external gates from [`tools/audit/release-audit.json`](../../tools/audit/release-audit.json).',
             '',
             'Audit definition prepared: '.self::stringField($audit, 'prepared_on'),
             '',
@@ -102,7 +102,7 @@ final class ReleaseAudit
         }
 
         $lines[] = '';
-        $lines[] = 'These entries identify mutation-sensitive branch, timeout, cleanup, redaction, serialization, and packaging decisions and bind each one to named tests. CI additionally enforces an 80% strict covered-code mutation score for nineteen selected safety, redaction, worker-lifecycle, orchestration, coordinator-selection, file/Redis-coordination, authenticated-remote-transport, queue-lifecycle, and report-projection classes through `composer test:mutation`; timeouts remain in its denominator and are never accepted as tested mutants. This remains targeted evidence, so do not claim a repository-wide mutation score.';
+        $lines[] = 'These entries identify mutation-sensitive branch, timeout, cleanup, redaction, serialization, and packaging decisions and bind each one to named tests. CI additionally enforces an 80% strict covered-code mutation score for twelve selected safety, redaction, worker-lifecycle, orchestration, file-coordination, queue-lifecycle, and report-projection classes through `composer test:mutation`; timeouts remain in its denominator and are never accepted as tested mutants. This remains targeted evidence, so do not claim a repository-wide mutation score.';
         $lines[] = '';
         $lines[] = '## Compatibility evidence';
         $lines[] = '';
@@ -126,7 +126,7 @@ final class ReleaseAudit
         $lines[] = '';
         $lines[] = 'GitHub-hosted macOS and native Windows runners continuously execute the independent PHP 8.4 consumer smoke. Database release evidence remains specific to Ubuntu.';
         $lines[] = '';
-        $lines[] = 'The exact meaning and boundaries of these levels are in [the compatibility policy](compatibility.md).';
+        $lines[] = 'The exact meaning and boundaries of these levels are in [the compatibility policy](../safety.md#platforms).';
         $lines[] = '';
         $lines[] = '## Published policies';
         $lines[] = '';
@@ -138,7 +138,11 @@ final class ReleaseAudit
                 throw new RuntimeException('Validated policy path unexpectedly changed type.');
             }
 
-            $relativePath = str_starts_with($path, 'docs/') ? substr($path, 5) : '../'.$path;
+            $relativePath = match (true) {
+                str_starts_with($path, 'docs/maintainers/') => substr($path, 17),
+                str_starts_with($path, 'docs/') => '../'.substr($path, 5),
+                default => '../../'.$path,
+            };
             $lines[] = sprintf('| %s | [`%s`](%s) |', str_replace('_', ' ', $name), $path, $relativePath);
         }
 
@@ -185,10 +189,9 @@ final class ReleaseAudit
 
         $lines[] = '';
         $lines[] = sprintf(
-            'Package publication gate #%d is **%s**. Stable publication remains prohibited until beta-adoption gate #%d is verified and the published-artifact upgrade path exists. Issue #%d records the stable workflow outcome and is closed only after publication succeeds; it is reported here but is not a circular pre-publication predicate.',
+            'Package publication gate #%d is **%s**. Stable publication remains prohibited until the published-artifact upgrade path is verified; 1.0 ships after the final audit and a release candidate. Issue #%d records the stable workflow outcome and is closed only after publication succeeds; it is reported here but is not a circular pre-publication predicate.',
             $gateIssues['public-package-publication'],
             $gateStatuses['public-package-publication'],
-            $gateIssues['beta-adoption-evidence'],
             $gateIssues['stable-release'],
         );
         $lines[] = '';
@@ -580,7 +583,6 @@ final class ReleaseAudit
 
         $expected = [
             'public-package-publication',
-            'beta-adoption-evidence',
             'stable-release',
         ];
         $actual = [];
@@ -611,7 +613,7 @@ final class ReleaseAudit
         }
 
         if ($actual !== $expected) {
-            $errors[] = '$.external_gates must track the package-publication, beta-adoption, and stable-release gates in order.';
+            $errors[] = '$.external_gates must track the package-publication and stable-release gates in order.';
         }
 
         if (count(array_unique($issues)) !== count($issues)) {
@@ -668,7 +670,6 @@ final class ReleaseAudit
             '- skeleton',
             'redis:',
             'image: redis:7.4-alpine',
-            'composer test:redis',
             'platform-smoke:',
             'macos-latest',
             'windows-latest',

@@ -9,7 +9,6 @@ use Illuminate\Contracts\Queue\Queue;
 use Illuminate\Queue\Worker;
 use Illuminate\Queue\WorkerOptions;
 use RaceProof\Laravel\Contracts\CoordinatorStore;
-use RaceProof\Laravel\Contracts\ParticipantClock;
 use RaceProof\Laravel\Contracts\ParticipantExecutor;
 use RaceProof\Laravel\Contracts\RaceClock;
 use RaceProof\Laravel\Data\ParticipantContext;
@@ -17,6 +16,7 @@ use RaceProof\Laravel\Data\ParticipantResult;
 use RaceProof\Laravel\Data\RacePlan;
 use RaceProof\Laravel\Data\TimelineEvent;
 use RaceProof\Laravel\Exceptions\InvalidRacePlan;
+use RaceProof\Laravel\Support\Clock;
 use RaceProof\Laravel\Support\SensitiveDataRedactor;
 use ReflectionClass;
 use Throwable;
@@ -33,7 +33,6 @@ final class QueueJobExecutor implements ParticipantExecutor
         private readonly QueueConnectionGuard $connections,
         private readonly Worker $worker,
         private readonly CoordinatorStore $store,
-        private readonly ParticipantClock $participantClock,
         private readonly RaceClock $clock,
         private readonly SensitiveDataRedactor $redactor,
     ) {}
@@ -80,7 +79,7 @@ final class QueueJobExecutor implements ParticipantExecutor
         $connection = $this->connections->resolve($spec->connection);
         $queueName = $spec->queueFor($plan->runId, $context->participantId);
         $expectedClass = $spec->jobClassFor($context->participantId);
-        $startedAt = $this->participantClock->nowNs();
+        $startedAt = Clock::nowNs();
         $deadline = $this->clock->nowNs() + ($plan->runTimeoutMs * 1_000_000);
         $attempts = 0;
         $lastException = null;
@@ -206,7 +205,7 @@ final class QueueJobExecutor implements ParticipantExecutor
             $workerError = 'Queue execution exceeded its bounded attempt or run-time policy.';
         }
 
-        $finishedAt = $this->participantClock->nowNs();
+        $finishedAt = Clock::nowNs();
         $outcome = $succeeded
             ? 'success'
             : ($workerError === null ? 'application_exception' : 'worker_error');

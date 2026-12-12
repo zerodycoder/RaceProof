@@ -7,7 +7,7 @@ use RaceProof\AuditTools\ReleaseAudit;
 require_once __DIR__.'/ReleaseAudit.php';
 
 $root = dirname(__DIR__, 2);
-$audit = ReleaseAudit::load($root.'/audit/release-audit.json');
+$audit = ReleaseAudit::load($root.'/tools/audit/release-audit.json');
 $errors = ReleaseAudit::validationErrors($root, $audit);
 
 if ($errors !== []) {
@@ -16,10 +16,10 @@ if ($errors !== []) {
 }
 
 $expectedReport = ReleaseAudit::render($audit);
-$actualReport = file_get_contents($root.'/docs/release-audit.md');
+$actualReport = file_get_contents($root.'/docs/maintainers/release-audit.md');
 
 if (! is_string($actualReport) || $actualReport !== $expectedReport) {
-    fwrite(STDERR, "docs/release-audit.md is stale. Run `composer release:audit-report`.\n");
+    fwrite(STDERR, "docs/maintainers/release-audit.md is stale. Run `composer release:audit-report`.\n");
     exit(1);
 }
 
@@ -42,4 +42,4 @@ if (file_put_contents($directory.'/evidence.json', $evidence, LOCK_EX) === false
 
 $blockedIssues = ReleaseAudit::machineEvidence($audit)['blocked_issues'];
 $blocked = implode(', #', $blockedIssues);
-fwrite(STDOUT, "Release audit controls pass; external evidence and the stable workflow outcome remain blocked in issues #{$blocked}.\n");
+fwrite(STDOUT, "Release audit controls pass; external gates still open: #{$blocked}.\n");

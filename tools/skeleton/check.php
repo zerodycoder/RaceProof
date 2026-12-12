@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * Helper steps for `composer skeleton:check`, which installs this checkout into
- * a brand-new laravel/laravel application exactly as docs/five-minute-guide.md
+ * a brand-new laravel/laravel application exactly as docs/getting-started.md
  * instructs. It deliberately does not load this repository's vendor directory:
  * the skeleton must resolve its own dependency graph.
  */
@@ -24,7 +24,7 @@ const SKELETON_OVERLAY = [
     'tests/Feature/OversellingRaceTest.php',
 ];
 
-/** Five-minute guide races; they run on every supported PHP version. */
+/** Getting-started guide races; they run on every supported PHP version. */
 const SKELETON_HTTP_TESTS = [
     'test_the_atomic_claim_prevents_overselling',
     'test_the_broken_endpoint_oversells_the_final_unit',
@@ -342,7 +342,7 @@ function skeletonVerify(string $root, string $skeleton): void
     }
 
     echo sprintf(
-        "Fresh Laravel %s skeleton on PHP %s resolved symfony/process %s and passed the five-minute guide races%s.\n",
+        "Fresh Laravel %s skeleton on PHP %s resolved symfony/process %s and passed the getting-started guide races%s.\n",
         $framework,
         PHP_VERSION,
         $process,

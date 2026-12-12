@@ -58,9 +58,8 @@ try {
 
     foreach ([
         'README.md',
-        'docs/five-minute-guide.md',
-        'docs/production-safety.md',
-        'docs/runtime-checkpoints.md',
+        'docs/checkpoints.md',
+        'docs/getting-started.md',
         'runtime/README.md',
     ] as $relativePath) {
         $path = $root.'/'.$relativePath;

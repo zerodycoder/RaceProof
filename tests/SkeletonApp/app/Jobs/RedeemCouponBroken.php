@@ -9,7 +9,7 @@ use App\Models\CouponRedemption;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
-/** The broken job from docs/queue-races.md. */
+/** The broken job from docs/queues.md. */
 final class RedeemCouponBroken implements ShouldQueue
 {
     use Queueable;

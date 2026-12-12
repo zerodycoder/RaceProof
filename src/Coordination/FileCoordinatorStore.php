@@ -47,11 +47,6 @@ final class FileCoordinatorStore implements CoordinatorStore
         $this->basePath = $normalized;
     }
 
-    public function driver(): string
-    {
-        return 'file';
-    }
-
     public function healthCheck(): void
     {
         $this->makeDirectory($this->basePath);

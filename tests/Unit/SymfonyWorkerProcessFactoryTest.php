@@ -7,7 +7,6 @@ namespace RaceProof\Laravel\Tests\Unit;
 use Illuminate\Contracts\Foundation\Application;
 use Mockery;
 use PHPUnit\Framework\TestCase;
-use RaceProof\Laravel\Contracts\CoordinatorStore;
 use RaceProof\Laravel\Exceptions\RaceProofException;
 use RaceProof\Laravel\Execution\SymfonyWorkerProcess;
 use RaceProof\Laravel\Execution\SymfonyWorkerProcessFactory;
@@ -29,10 +28,8 @@ final class SymfonyWorkerProcessFactoryTest extends TestCase
         $app = Mockery::mock(Application::class);
         $app->shouldReceive('basePath')->with('artisan')->andReturn($fixture.'/artisan');
         $app->shouldReceive('basePath')->withNoArgs()->andReturn($fixture);
-        $store = Mockery::mock(CoordinatorStore::class);
-        $store->shouldReceive('driver')->once()->andReturn('file');
 
-        $process = (new SymfonyWorkerProcessFactory($app, $store))->create(str_repeat('a', 32), 'p1');
+        $process = (new SymfonyWorkerProcessFactory($app))->create(str_repeat('a', 32), 'p1');
 
         self::assertInstanceOf(SymfonyWorkerProcess::class, $process);
 
@@ -42,20 +39,18 @@ final class SymfonyWorkerProcessFactoryTest extends TestCase
         self::assertInstanceOf(Process::class, $symfonyProcess);
         self::assertStringContainsString('--run='.str_repeat('a', 32), $symfonyProcess->getCommandLine());
         self::assertStringContainsString('--participant=p1', $symfonyProcess->getCommandLine());
-        self::assertStringContainsString('--driver=file', $symfonyProcess->getCommandLine());
+        self::assertStringNotContainsString('--driver', $symfonyProcess->getCommandLine());
         self::assertStringNotContainsString('--coordinator', $symfonyProcess->getCommandLine());
-        self::assertStringNotContainsString('redis://', $symfonyProcess->getCommandLine());
     }
 
     public function test_it_rejects_an_application_without_artisan(): void
     {
         $app = Mockery::mock(Application::class);
         $app->shouldReceive('basePath')->with('artisan')->andReturn('/missing/artisan');
-        $store = Mockery::mock(CoordinatorStore::class);
 
         $this->expectException(RaceProofException::class);
         $this->expectExceptionMessage('artisan file was not found');
 
-        (new SymfonyWorkerProcessFactory($app, $store))->create(str_repeat('a', 32), 'p1');
+        (new SymfonyWorkerProcessFactory($app))->create(str_repeat('a', 32), 'p1');
     }
 }

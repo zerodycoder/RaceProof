@@ -7,8 +7,8 @@ catches dependency drift that a committed application cannot: a new skeleton
 can resolve newer framework, Symfony, or PHPUnit majors than the ones this
 repository was last tested against.
 
-The check follows the [five-minute guide](../../docs/five-minute-guide.md) and
-the [queue race guide](../../docs/queue-races.md) with the documented install
+The check follows the [getting-started guide](../../docs/getting-started.md) and
+the [queue race guide](../../docs/queues.md) with the documented install
 constraints and without `--with-all-dependencies`:
 
 1. create the skeleton and point Composer at this checkout's two packages;
@@ -17,7 +17,7 @@ constraints and without `--with-all-dependencies`:
 3. run `raceproof:install`, migrate a disposable file-backed SQLite database
    and a separate SQLite queue database (WAL, immediate transactions), allowlist
    only those two, and run Doctor's self-test;
-4. run the five-minute guide's broken and fixed overselling races and, on PHP
+4. run the getting-started guide's broken and fixed overselling races and, on PHP
    8.4 or newer, the queue guide's broken and fixed coupon races, all with
    `--fail-on-risky`; then verify the JUnit result, that each race test recorded
    assertions, that the queue races were skipped only on older PHP, and the

@@ -11,8 +11,6 @@ use RaceProof\Laravel\Results\RaceTimeline;
 
 interface CoordinatorStore
 {
-    public function driver(): string;
-
     public function healthCheck(): void;
 
     /** @return list<string> */

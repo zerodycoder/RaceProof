@@ -16,7 +16,6 @@ abstract class TestCase extends BaseTestCase
 
         foreach ([
             storage_path('framework/raceproof'),
-            storage_path('framework/raceproof-studio'),
             storage_path('framework/consumer-generated'),
             storage_path('framework/sessions'),
         ] as $directory) {
