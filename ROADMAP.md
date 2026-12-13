@@ -73,7 +73,7 @@ reporters.
 - [x] Automated tagged releases and Packagist publication
 - [x] Four polished end-to-end demonstrations
 - [ ] ~~Public beta evidence and adoption gates~~ (dropped before 1.0; 1.0 ships after the final audit and a release candidate instead)
-- [x] Final security, compatibility, reliability, and documentation audit (release audit and #4)
+- [x] Final security, compatibility, reliability, and documentation audit ([release audit](docs/maintainers/release-audit.md))
 
 ### Enterprise foundations - pre-adoption hardening
 

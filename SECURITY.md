@@ -3,7 +3,8 @@
 ## Supported versions
 
 The latest minor line gets security fixes on a best-effort basis with no
-response-time SLA.
+response-time SLA. When 1.1 ships, 1.0.x stops getting fixes unless the 1.1
+release notes give it an end-of-support date.
 
 | Line | Security fixes |
 | --- | --- |

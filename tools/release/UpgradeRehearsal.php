@@ -17,6 +17,21 @@ final class UpgradeRehearsal
         'raceproof/laravel',
     ];
 
+    /**
+     * The candidate version: RACEPROOF_UPGRADE_CANDIDATE, else the version the
+     * release workflow is publishing (RACEPROOF_RELEASE_DRY_RUN_VERSION), else rc.1.
+     */
+    public static function candidateVersion(string|false $configuredCandidate, string|false $releaseVersion): string
+    {
+        foreach ([$configuredCandidate, $releaseVersion] as $version) {
+            if (is_string($version) && $version !== '') {
+                return $version;
+            }
+        }
+
+        return '1.0.0-rc.1';
+    }
+
     public static function assertVersionProgression(string $baseline, string $candidate): void
     {
         Release::version($baseline);
