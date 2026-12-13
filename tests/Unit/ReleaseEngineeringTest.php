@@ -30,6 +30,26 @@ final class ReleaseEngineeringTest extends TestCase
         self::assertSame($expected, Release::runtimeConstraint($version));
     }
 
+    public function test_checkout_version_is_the_runtime_path_version_in_composer_json(): void
+    {
+        $root = dirname(__DIR__, 2);
+        /** @var array{repositories: list<array{options: array{versions: array<string, string>}}>} $manifest */
+        $manifest = json_decode((string) file_get_contents($root.'/composer.json'), true, 32, JSON_THROW_ON_ERROR);
+
+        self::assertSame(
+            $manifest['repositories'][0]['options']['versions']['raceproof/runtime'],
+            Release::checkoutVersion($root),
+        );
+
+        $directory = $root.'/build/release/tests/checkout-version';
+        Release::resetDirectory($root, $directory);
+        file_put_contents($directory.'/composer.json', '{"repositories": [{"type": "path", "url": "elsewhere"}]}');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('does not declare the runtime path repository version');
+        Release::checkoutVersion($directory);
+    }
+
     public function test_invalid_release_version_is_rejected(): void
     {
         $this->expectException(RuntimeException::class);

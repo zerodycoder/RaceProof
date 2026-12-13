@@ -137,6 +137,26 @@ final class Release
         };
     }
 
+    /** The version prepare.php wrote into composer.json's runtime path repository. */
+    public static function checkoutVersion(string $root): string
+    {
+        $contents = file_get_contents($root.'/composer.json');
+        $manifest = is_string($contents) ? json_decode($contents, true) : null;
+        $repositories = is_array($manifest) ? ($manifest['repositories'] ?? null) : null;
+        $runtime = is_array($repositories) ? ($repositories[0] ?? null) : null;
+        $options = is_array($runtime) ? ($runtime['options'] ?? null) : null;
+        $versions = is_array($options) ? ($options['versions'] ?? null) : null;
+        $version = is_array($versions) ? ($versions['raceproof/runtime'] ?? null) : null;
+
+        if (! is_array($runtime) || ($runtime['url'] ?? null) !== 'runtime' || ! is_string($version)) {
+            throw new RuntimeException('composer.json does not declare the runtime path repository version.');
+        }
+
+        self::version($version);
+
+        return $version;
+    }
+
     public static function argument(int $index, string $default = ''): string
     {
         $arguments = $_SERVER['argv'] ?? [];

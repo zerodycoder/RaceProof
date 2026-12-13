@@ -3,8 +3,9 @@
 ## Supported versions
 
 The latest minor line gets security fixes on a best-effort basis with no
-response-time SLA. When 1.1 ships, 1.0.x stops getting fixes unless the 1.1
-release notes give it an end-of-support date.
+response-time SLA. When a new minor line ships, the previous one stops getting
+fixes on that day unless the release notes give it a later end-of-support date;
+this table then lists that line with its date.
 
 | Line | Security fixes |
 | --- | --- |
@@ -13,9 +14,7 @@ release notes give it an end-of-support date.
 | `v1.0.0-beta.1` to `v1.0.0-rc.1` | Unsupported prereleases; upgrade to 1.0 |
 | Older commits | Unsupported |
 
-When a new minor line ships, this table and the release notes name every
-supported line and its end-of-support date. No hypothetical version is treated
-as supported.
+No hypothetical version is treated as supported.
 
 ## Reporting a vulnerability
 

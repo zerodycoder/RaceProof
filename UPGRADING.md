@@ -253,7 +253,7 @@ builds candidate archives from the current source commit, upgrades both packages
 together through a Composer artifact repository, and repeats the same smoke. The
 candidate version is `RACEPROOF_UPGRADE_CANDIDATE`, else
 `RACEPROOF_RELEASE_DRY_RUN_VERSION` (the release workflow sets it to the tag's
-version), else `1.0.0-rc.1`.
+version), else the version `prepare.php` wrote into `composer.json`.
 
 Bounded machine-readable output is written to
 `build/release/upgrade/<candidate>/evidence.json`. Generated applications,

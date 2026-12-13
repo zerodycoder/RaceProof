@@ -71,11 +71,11 @@ final class ReleaseUpgradeTest extends TestCase
 
     public function test_the_release_version_is_the_candidate_unless_one_is_configured(): void
     {
-        self::assertSame('1.0.0', UpgradeRehearsal::candidateVersion(false, '1.0.0'));
-        self::assertSame('1.1.0', UpgradeRehearsal::candidateVersion('1.1.0', '1.0.0'));
-        self::assertSame('1.0.0', UpgradeRehearsal::candidateVersion('', '1.0.0'));
-        self::assertSame('1.0.0-rc.1', UpgradeRehearsal::candidateVersion(false, false));
-        self::assertSame('1.0.0-rc.1', UpgradeRehearsal::candidateVersion('', ''));
+        self::assertSame('1.0.0', UpgradeRehearsal::candidateVersion(false, '1.0.0', '1.1.0'));
+        self::assertSame('1.1.0', UpgradeRehearsal::candidateVersion('1.1.0', '1.0.0', '1.2.0'));
+        self::assertSame('1.0.0', UpgradeRehearsal::candidateVersion('', '1.0.0', '1.1.0'));
+        self::assertSame('1.1.0', UpgradeRehearsal::candidateVersion(false, false, '1.1.0'));
+        self::assertSame('1.1.0', UpgradeRehearsal::candidateVersion('', '', '1.1.0'));
     }
 
     public function test_candidate_must_be_newer_and_use_a_distinct_source_commit(): void

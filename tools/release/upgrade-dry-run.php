@@ -17,6 +17,7 @@ $baseline = is_string($configuredBaseline) && $configuredBaseline !== ''
 $candidate = Release::argument(1, UpgradeRehearsal::candidateVersion(
     getenv('RACEPROOF_UPGRADE_CANDIDATE'),
     getenv('RACEPROOF_RELEASE_DRY_RUN_VERSION'),
+    Release::checkoutVersion($root),
 ));
 $output = $root.'/build/release/upgrade/'.$candidate;
 $artifacts = $output.'/artifacts';

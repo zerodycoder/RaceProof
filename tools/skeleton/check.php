@@ -371,20 +371,7 @@ function skeletonInsertConnection(string $path, string $connection): void
 
 function skeletonCheckoutVersion(string $root): string
 {
-    $manifest = skeletonLoadJson($root.'/composer.json');
-    $repositories = $manifest['repositories'] ?? null;
-    $runtime = is_array($repositories) ? ($repositories[0] ?? null) : null;
-    $options = is_array($runtime) ? ($runtime['options'] ?? null) : null;
-    $versions = is_array($options) ? ($options['versions'] ?? null) : null;
-    $version = is_array($versions) ? ($versions['raceproof/runtime'] ?? null) : null;
-
-    if (! is_array($runtime) || ($runtime['url'] ?? null) !== 'runtime' || ! is_string($version)) {
-        throw new RuntimeException('composer.json does not declare the runtime path repository version.');
-    }
-
-    Release::version($version);
-
-    return $version;
+    return Release::checkoutVersion($root);
 }
 
 /** @return array<string, array<mixed>> */

@@ -73,9 +73,9 @@ final class ReleaseAudit
         $artifacts = self::objectField($audit, 'artifacts');
         $gates = self::listField($audit, 'external_gates');
         $lines = [
-            '# Pre-release audit status',
+            '# Release audit status',
             '',
-            'This is a reproducible pre-release audit, not stable-release approval. It inventories executable controls, supported evidence, policies, artifact checks, and unresolved external gates from [`tools/audit/release-audit.json`](../../tools/audit/release-audit.json).',
+            'This reproducible audit runs before every release. It inventories executable controls, supported evidence, policies, artifact checks, and external gates from [`tools/audit/release-audit.json`](../../tools/audit/release-audit.json). It does not approve a release by itself: a stable tag also needs `composer release:gate` and the release workflow to pass.',
             '',
             'Audit definition prepared: '.self::stringField($audit, 'prepared_on'),
             '',
@@ -189,7 +189,7 @@ final class ReleaseAudit
 
         $lines[] = '';
         $lines[] = sprintf(
-            'Package publication gate #%d is **%s**. Stable publication remains prohibited until the published-artifact upgrade path is verified; 1.0 ships after the final audit and a release candidate. Issue #%d records the stable workflow outcome and is closed only after publication succeeds; it is reported here but is not a circular pre-publication predicate.',
+            'Package publication gate #%d is **%s**. A stable tag needs a verified upgrade from a published release, which `composer release:gate` checks. Issue #%d tracks the 1.0 release and is closed after it is published; it is reported here but is not a pre-publication check.',
             $gateIssues['public-package-publication'],
             $gateStatuses['public-package-publication'],
             $gateIssues['stable-release'],

@@ -74,7 +74,8 @@ installs them together and checks that a production checkpoint is a no-op. Its
 throwaway Laravel app, runs a smoke test, upgrades to local archives of the
 release version (`RACEPROOF_UPGRADE_CANDIDATE`, else
 `RACEPROOF_RELEASE_DRY_RUN_VERSION`, which the release workflow sets to the
-tag's version, else `1.0.0-rc.1`) and repeats it, writing to
+tag's version, else the version `prepare.php` wrote into `composer.json`) and
+repeats it, writing to
 `build/release/upgrade`. It only counts when rerun on the exact candidate.
 
 `release:audit` checks [the release audit](release-audit.md) against
