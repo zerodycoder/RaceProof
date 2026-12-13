@@ -170,7 +170,15 @@ Route::post('/timeout/{mode}', function (string $mode): JsonResponse {
 
             race_point('timeout-lock-held');
 
-            usleep($broken ? 1_800_000 : 100_000);
+            if ($broken) {
+                // Hold the lock until p2 has given up. A fixed sleep raced the
+                // engine's timeout: MariaDB before 10.6 checks lock waits only
+                // once per second, so p2 sometimes got the lock.
+                race_point('timeout-gave-up');
+            } else {
+                usleep(100_000);
+            }
+
             DB::table('scenario_metrics')->where('metric', 'timeout_completed')->increment('value');
         });
 
@@ -178,6 +186,7 @@ Route::post('/timeout/{mode}', function (string $mode): JsonResponse {
     }
 
     race_point('timeout-lock-held');
+    $response = response()->json(['completed' => true], 201);
 
     try {
         DB::transaction(function () use ($broken): void {
@@ -194,10 +203,14 @@ Route::post('/timeout/{mode}', function (string $mode): JsonResponse {
             DB::table('scenario_metrics')->where('metric', 'timeout_completed')->increment('value');
         });
     } catch (QueryException $exception) {
-        return raceproofEvidenceConflict($exception);
+        $response = raceproofEvidenceConflict($exception);
     }
 
-    return response()->json(['completed' => true], 201);
+    if ($broken) {
+        race_point('timeout-gave-up');
+    }
+
+    return $response;
 })->whereIn('mode', ['broken', 'fixed']);
 
 Route::post('/critical/broken', function (): JsonResponse {
