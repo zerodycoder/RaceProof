@@ -173,7 +173,8 @@ final class RaceOrchestratorLifecycleTest extends TestCase
             self::assertStringStartsWith(
                 'Checkpoint [after-read] was reached by 1/2 participants, so it was never released. '
                 .'Checkpoint [after-write] was reached by 1/2 participants, so it was never released. '
-                .'Check that race_point() still runs with that name on the path every participant takes.'."\n\n"
+                .'Check that race_point() still runs with that name, and that every participant gets that far: '
+                .'the statuses below show where they stopped.'."\n\n"
                 ."RaceProof run {$plan->runId}",
                 $exception->getMessage(),
             );

@@ -28,15 +28,17 @@ Put the checkpoint right after the read whose value can go stale and before the
 write that depends on it. If a participant returns or throws before the
 checkpoint, the others wait until the run timeout (`raceproof.runner.run_timeout_ms`,
 15 seconds by default). `race_point()` takes an optional second argument, a
-timeout in milliseconds for that checkpoint.
-
-A checkpoint that was registered but never reached by every participant fails
-the run: `run()` throws `RaceExecutionFailed` (`Checkpoint [...] was reached by
-0/5 participants, so it was never released.`) and keeps the run's artifacts.
-Without that, a test whose `race_point()` call was removed or moved off the
-path would still pass without racing. Names may contain letters, digits,
+timeout in milliseconds for that checkpoint. Names may contain letters, digits,
 `.`, `_` and `-`. After release, the operating system and the database decide
 the order; a checkpoint makes the overlap happen, it does not replay a schedule.
+
+If every worker finishes while a registered checkpoint was not reached by all of
+them, the run fails: `run()` throws `RaceExecutionFailed` (`Checkpoint [...] was
+reached by 0/5 participants, so it was never released.`) and keeps the run's
+artifacts. That catches a `race_point()` call that was removed or moved off the
+path, which would otherwise pass without racing. If some workers reached the
+checkpoint and are still waiting there, the run times out instead, and
+`assertAllFinished()` and `assertNoTimeouts()` fail.
 
 ## Install the runtime in production
 

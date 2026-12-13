@@ -50,7 +50,9 @@ For `1.x`:
   minor release must not change in place.
 
 A fix may reject input that was already documented as invalid. A security fix
-may narrow behavior, and the release notes must say so.
+may narrow behavior, and the release notes must say so. A fix may also make a
+race test fail that passed only because of the bug, such as a crashed worker
+counted as finished; the release notes must say so too.
 
 To deprecate: mark the symbol `@deprecated` with its replacement and the major
 that removes it; document the migration in `UPGRADING.md` and the changelog;

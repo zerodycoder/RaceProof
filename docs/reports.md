@@ -43,8 +43,9 @@ Each run writes to its own directory, `<raceproof.coordinator.path>/<run-id>`
 - `timeline.jsonl`: every event of the run;
 - `participants/p1.result.json` and so on: each participant's result.
 
-RaceProof deletes the directory when the run did not time out and every
-participant returned a result without a worker error or exception. That means a
+RaceProof deletes the directory when the run did not time out, every
+registered checkpoint was released, and every participant returned a result
+without a worker error or exception. That means a
 run with fine responses is deleted even when your invariant fails. Other runs
 are kept, and the failure report prints their path. To keep every run, set
 `'cleanup_successful_runs' => false` under `runner` in `config/raceproof.php`.
@@ -83,9 +84,9 @@ and `queue.reservation_timed_out`.
 
 In PHP, `$result->timeline` holds the parsed events: `events`, `warnings`, and
 `ofType('checkpoint.reached')` to filter. A broken or partial line is skipped
-and listed in `warnings`. When the run itself cannot finish, or a registered
-checkpoint was never released, RaceProof throws `RaceExecutionFailed`; its
-`result` property holds what was collected.
+and listed in `warnings`. When the run itself cannot finish, or every worker
+finished while a registered checkpoint was never released, RaceProof throws
+`RaceExecutionFailed`; its `result` property holds what was collected.
 
 ## JSON and JUnit
 
@@ -147,7 +148,8 @@ The JSON report has `schema_version` 1:
 }
 ```
 
-The run `outcome` is `passed`, `failed` or `timed_out`. Each expected
+The run `outcome` is `passed`, `failed` or `timed_out`; a run with a registered
+checkpoint that was never released is `failed`. Each expected
 participant appears once, with outcome `success`, `http_failure`,
 `application_exception`, `worker_error` or `missing`; a missing result is never
 counted as a success. Removing a key or changing its type or meaning needs a

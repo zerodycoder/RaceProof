@@ -20,11 +20,13 @@ Route::post('/crash', function () {
 });
 
 Route::post('/optional-checkpoint', function () {
-    if (request()->header('X-Checkpoint') === 'yes') {
-        race_point('inside-request', 500);
-    }
+    match (request()->header('X-Checkpoint')) {
+        'yes' => race_point('inside-request'),
+        'briefly' => race_point('inside-request', 500),
+        default => null,
+    };
 
-    return response()->json(['checkpoint' => request()->header('X-Checkpoint') === 'yes']);
+    return response()->json(['checkpoint' => request()->header('X-Checkpoint')]);
 });
 
 Route::post('/bootstrap', function () {

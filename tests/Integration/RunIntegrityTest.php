@@ -84,7 +84,8 @@ final class RunIntegrityTest extends TestCase
         try {
             self::assertStringStartsWith(
                 'Checkpoint [inside-request] was reached by 0/3 participants, so it was never released. '
-                .'Check that race_point() still runs with that name on the path every participant takes.',
+                .'Check that race_point() still runs with that name, and that every participant gets that far: '
+                .'the statuses below show where they stopped.',
                 $failure->getMessage(),
             );
             self::assertSame([200 => 3], $failure->result->statuses());
@@ -104,7 +105,7 @@ final class RunIntegrityTest extends TestCase
             ->participants(3)
             ->postJson('/api/optional-checkpoint')
             ->forParticipant('p1', fn (ParticipantBuilder $participant) => $participant
-                ->withHeaders(['X-Checkpoint' => 'yes']))
+                ->withHeaders(['X-Checkpoint' => 'briefly']))
             ->releaseWhenAllReach('inside-request'));
 
         try {

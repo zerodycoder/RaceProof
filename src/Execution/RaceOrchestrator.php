@@ -297,7 +297,8 @@ final readonly class RaceOrchestrator implements RaceRunner
         }
 
         return implode(' ', $sentences)
-            .' Check that race_point() still runs with that name on the path every participant takes.';
+            .' Check that race_point() still runs with that name, and that every participant gets that far:'
+            .' the statuses below show where they stopped.';
     }
 
     /** @param array<string, WorkerProcess> $processes */

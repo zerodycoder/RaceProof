@@ -46,8 +46,7 @@ final readonly class RaceResult implements JsonSerializable
     }
 
     /**
-     * Participants that returned their own result, so not a worker that
-     * crashed, exited early or was stopped at the run timeout.
+     * Participants without a worker error: see assertAllFinished().
      *
      * @return list<ParticipantResult>
      */
@@ -174,9 +173,12 @@ final readonly class RaceResult implements JsonSerializable
     }
 
     /**
-     * Every participant ran to the end and returned its own result. A worker
-     * that crashed, exited early or was stopped at the run timeout has only the
-     * failure result the parent recorded for it, so it did not finish.
+     * Every participant returned a result without a worker error. A worker
+     * that crashed, exited early or was stopped at the run timeout only has the
+     * failure result the parent recorded for it; a worker error also marks a
+     * queue participant that broke the race rules, such as a job that released
+     * itself. None of them finished the race. A response with any status, or an
+     * application exception, is a finished participant.
      */
     public function assertAllFinished(): self
     {

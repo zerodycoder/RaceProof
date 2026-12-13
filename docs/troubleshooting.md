@@ -86,7 +86,9 @@ the checkpoint as `blocked` in the failure report.
 If every worker finished but not all of them reached a registered checkpoint,
 `run()` throws `RaceExecutionFailed` with `Checkpoint [...] was reached by N/M
 participants, so it was never released.` Either `race_point()` no longer runs
-on that path, or some participants leave the route before it.
+on that path, or the participants left the route before it: the statuses in
+the report show where they stopped. When only some of them leave early, the
+ones at the checkpoint wait there until the run times out.
 
 ## Workers do not see the same data
 

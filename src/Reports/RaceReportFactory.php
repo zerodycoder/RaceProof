@@ -72,7 +72,9 @@ final readonly class RaceReportFactory
 
         $outcome = match (true) {
             $result->timedOut => 'timed_out',
-            $failedParticipants > 0 || count($result->participants) !== $result->expectedParticipants => 'failed',
+            $failedParticipants > 0
+                || count($result->participants) !== $result->expectedParticipants
+                || ($result->timeline?->ofType('checkpoint.unreleased') ?? []) !== [] => 'failed',
             default => 'passed',
         };
 

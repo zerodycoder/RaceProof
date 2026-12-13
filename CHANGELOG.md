@@ -2,16 +2,21 @@
 
 ## Unreleased
 
-- `assertAllFinished()` no longer counts a worker that crashed, exited early
-  or was stopped at the run timeout as finished. Before, the result RaceProof
-  records for such a worker counted, so a race where only one worker really
-  ran could pass. The failure report's `Participants: N/M finished` line counts
-  the same way.
-- A checkpoint registered with `releaseWhenAllReach()` that not every
-  participant reached now fails the run: `run()` throws `RaceExecutionFailed`
-  and keeps the run's artifacts. Before, a race whose `race_point()` call was
-  removed from the application still passed, without the workers waiting for
-  each other. The timeline records a `checkpoint.unreleased` event.
+Two fixes for race tests that passed without racing. Tests that passed only
+because of them now fail; see the versioning policy for fixes like these.
+
+- `assertAllFinished()` fails for a participant with a worker error: a worker
+  that crashed, exited early or was stopped at the run timeout, or a queue
+  participant that broke the race rules. Before, it only counted results, and
+  RaceProof records a result for such a worker too, so a race where only one
+  worker really ran could pass. The failure report's `Participants: N/M
+  finished` line counts the same way.
+- When every worker finished but a checkpoint registered with
+  `releaseWhenAllReach()` was not reached by all of them, `run()` throws
+  `RaceExecutionFailed` and keeps the run's artifacts. Before, a race whose
+  `race_point()` call was removed from the application still passed, without
+  the workers waiting for each other. The timeline records a
+  `checkpoint.unreleased` event, and the JSON report's `outcome` is `failed`.
 - The README's first test also counts the 409 responses, so a run where the
   losing requests fail with a 500 does not pass.
 - The release audit no longer tracks GitHub issues as release gates. A stable

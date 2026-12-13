@@ -75,8 +75,8 @@ it('prevents overselling', function (): void {
 ## Assertions
 
 ```php
-$result->assertAllFinished();          // every worker ran to the end and returned its own result
-$result->assertNoWorkerFailures();     // no worker crashed or exited early
+$result->assertAllFinished();          // every participant returned a result without a worker error
+$result->assertNoWorkerFailures();     // no worker error (crash, early exit, queue rule broken)
 $result->assertNoServerErrors();       // no 5xx status
 $result->assertNoTimeouts();
 $result->assertStatusCount(201, 1);

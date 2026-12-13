@@ -67,9 +67,22 @@ final class RaceResultEdgeCasesTest extends TestCase
     public function test_an_application_exception_still_counts_as_finished(): void
     {
         $runId = str_repeat('f', 32);
-        $result = new RaceResult($runId, 2, [
+        $result = new RaceResult($runId, 3, [
             new ParticipantResult($runId, 'p1', 201, 1, 2),
             new ParticipantResult($runId, 'p2', 500, 1, 2, exceptionClass: 'RuntimeException'),
+            new ParticipantResult(
+                $runId,
+                'p3',
+                null,
+                1,
+                2,
+                exceptionClass: 'RuntimeException',
+                execution: 'queue',
+                attempts: 2,
+                jobClass: 'App\\Jobs\\ClaimJob',
+                queueConnection: 'database',
+                queueName: "raceproof:{$runId}:p3",
+            ),
         ]);
 
         self::assertSame($result, $result->assertAllFinished());

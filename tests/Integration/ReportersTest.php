@@ -199,8 +199,22 @@ final class ReportersTest extends TestCase
             $report->participants,
         ));
         self::assertSame('ready 2/1; after-read 1/1 released', $report->coordinationSummary);
+        $unreleased = $factory->make(new RaceResult(
+            runId: $runId,
+            expectedParticipants: 1,
+            participants: [new ParticipantResult($runId, 'p1', 200, 1, 2)],
+            timeline: new RaceTimeline($runId, [
+                TimelineEvent::make($runId, 'checkpoint.unreleased', checkpoint: 'after-read', data: [
+                    'reached' => 0,
+                    'expected' => 1,
+                ], occurredAtNs: 1),
+            ]),
+        ));
+
         self::assertSame('passed', $passed->outcome);
         self::assertSame('failed', $singleFailure->outcome);
+        self::assertSame('failed', $unreleased->outcome);
+        self::assertSame('ready 0/1; after-read 0/1 blocked', $unreleased->coordinationSummary);
         self::assertSame(1, $singleFailure->failedParticipants);
         self::assertNull($passed->coordinationSummary);
         self::assertSame(0, $passed->timelineEventCount);
