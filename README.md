@@ -180,7 +180,7 @@ explicitly. See [safety](docs/safety.md).
 [Safety](docs/safety.md) ·
 [Upgrading](UPGRADING.md)
 
-The latest release is `1.0.0`; see the [changelog](CHANGELOG.md) and the
+The latest release is `1.0.1`; see the [changelog](CHANGELOG.md) and the
 [roadmap](ROADMAP.md).
 
 ## Contributing

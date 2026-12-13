@@ -2,8 +2,12 @@
 
 ## Unreleased
 
+## [1.0.1] - 2026-12-13
+
 Two fixes for race tests that passed without racing. Tests that passed only
-because of them now fail; see the versioning policy for fixes like these.
+because of them now fail; see the versioning policy for fixes like these and
+[UPGRADING.md](UPGRADING.md) for what to check. `raceproof/runtime` has no code
+changes; it is released as 1.0.1 because both packages share one version.
 
 - `assertAllFinished()` fails for a participant with a worker error: a worker
   that crashed, exited early or was stopped at the run timeout, or a queue

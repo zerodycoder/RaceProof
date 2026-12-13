@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "26b97cabed1c8f003a5bb0190a681249",
+    "content-hash": "6f79475d69d57c68c0efb8ad7555debf",
     "packages": [
         {
             "name": "brick/math",
@@ -2956,11 +2956,11 @@
         },
         {
             "name": "raceproof/runtime",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "dist": {
                 "type": "path",
                 "url": "runtime",
-                "reference": "18a51cc1992fef5366f81825d55dcc2c5240cb42"
+                "reference": "ab48abab5f764a38a46e63820cc727940cb20afc"
             },
             "require": {
                 "php": "^8.2"

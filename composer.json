@@ -21,7 +21,7 @@
             "options": {
                 "symlink": true,
                 "versions": {
-                    "raceproof/runtime": "1.0.0"
+                    "raceproof/runtime": "1.0.1"
                 }
             }
         }
