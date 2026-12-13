@@ -2,7 +2,7 @@
 
 This is a reproducible pre-release audit, not stable-release approval. It inventories executable controls, supported evidence, policies, artifact checks, and unresolved external gates from [`tools/audit/release-audit.json`](../../tools/audit/release-audit.json).
 
-Audit definition prepared: 2026-07-30
+Audit definition prepared: 2026-12-13
 
 ## Automated controls and mutation-risk hotspots
 
@@ -52,7 +52,7 @@ The exact meaning and boundaries of these levels are in [the compatibility polic
 ## Artifact paths
 
 - Fresh install from deterministic Laravel/runtime ZIP artifacts: **automated** by `composer release:dry-run`.
-- Upgrade from a previously published artifact: **pending-from-published-beta**. `v1.0.0-beta.1` is now the published baseline; a subsequent release must exercise the real upgrade.
+- Upgrade from a previously published artifact: **verified-from-published-artifacts**. An application upgraded both packages from the published `v1.0.0-beta.3` to the published `v1.0.0-rc.1` from Packagist and passed the same Doctor, runtime no-op and race smoke before and after the upgrade.
 
 ## External release gates and outcome
 

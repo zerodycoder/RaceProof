@@ -1,6 +1,6 @@
 {
     "schema_version": 1,
-    "prepared_on": "2026-07-30",
+    "prepared_on": "2026-12-13",
     "controls": [
         {
             "id": "environment-database-safety",
@@ -516,7 +516,7 @@
     },
     "artifacts": {
         "fresh_install": "automated",
-        "upgrade_from_published_release": "pending-from-published-beta"
+        "upgrade_from_published_release": "verified-from-published-artifacts"
     },
     "external_gates": [
         {

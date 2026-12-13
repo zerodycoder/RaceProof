@@ -12,7 +12,7 @@ require_once dirname(__DIR__, 2).'/tools/audit/ReleaseAudit.php';
 
 final class ReleaseAuditTest extends TestCase
 {
-    public function test_committed_audit_is_valid_current_and_honestly_blocked(): void
+    public function test_committed_audit_is_valid_current_and_still_tracks_the_stable_release(): void
     {
         $root = dirname(__DIR__, 2);
         $audit = ReleaseAudit::load($root.'/tools/audit/release-audit.json');
@@ -28,13 +28,27 @@ final class ReleaseAuditTest extends TestCase
         self::assertSame(9, $evidence['automated_controls']);
         self::assertSame(7, $evidence['mutation_risk_hotspots']);
         self::assertSame('automated', $evidence['fresh_install']);
-        self::assertSame('pending-from-published-beta', $evidence['published_upgrade']);
+        self::assertSame('verified-from-published-artifacts', $evidence['published_upgrade']);
         self::assertSame('blocked', $evidence['release_status']);
         self::assertSame([4], $evidence['blocked_issues']);
+        self::assertSame([], ReleaseAudit::stableGateErrors($root, $audit));
+    }
+
+    public function test_stable_gate_fails_while_the_published_upgrade_is_pending(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $audit = ReleaseAudit::load($root.'/tools/audit/release-audit.json');
+        /** @var array<string, mixed> $artifacts */
+        $artifacts = $audit['artifacts'];
+        $artifacts['upgrade_from_published_release'] = 'pending-from-published-beta';
+        $audit['artifacts'] = $artifacts;
+
+        self::assertSame([], ReleaseAudit::validationErrors($root, $audit));
         self::assertSame(
             ['The upgrade path from the previous published release is not verified.'],
             ReleaseAudit::stableGateErrors($root, $audit),
         );
+        self::assertSame('pending-from-published-beta', ReleaseAudit::machineEvidence($audit)['published_upgrade']);
     }
 
     public function test_audit_rejects_a_missing_hotspot_source(): void
@@ -119,7 +133,7 @@ final class ReleaseAuditTest extends TestCase
         $report = ReleaseAudit::render(ReleaseAudit::load($root.'/tools/audit/release-audit.json'));
 
         self::assertStringContainsString('not stable-release approval', $report);
-        self::assertStringContainsString('v1.0.0-beta.1` is now the published baseline', $report);
+        self::assertStringContainsString('published `v1.0.0-beta.3` to the published `v1.0.0-rc.1` from Packagist', $report);
         self::assertStringContainsString('issues/2', $report);
         self::assertStringContainsString('issues/4', $report);
         self::assertStringNotContainsString('beta-adoption', $report);
@@ -127,14 +141,12 @@ final class ReleaseAuditTest extends TestCase
         self::assertStringContainsString('do not claim a repository-wide mutation score', $report);
     }
 
-    public function test_stable_gate_fails_on_the_current_real_external_blockers(): void
+    public function test_stable_gate_passes_once_the_published_upgrade_is_verified(): void
     {
         $root = dirname(__DIR__, 2);
         $process = new Process([PHP_BINARY, $root.'/tools/audit/gate.php'], $root);
 
-        self::assertSame(1, $process->run());
-        self::assertStringContainsString('published release is not verified', $process->getErrorOutput());
-        self::assertStringNotContainsString('issue #2 is not verified', $process->getErrorOutput());
-        self::assertStringNotContainsString('Beta evidence', $process->getErrorOutput());
+        self::assertSame(0, $process->run(), $process->getErrorOutput());
+        self::assertStringNotContainsString('not verified', $process->getErrorOutput().$process->getOutput());
     }
 }
