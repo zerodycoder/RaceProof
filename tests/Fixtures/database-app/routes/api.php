@@ -13,11 +13,32 @@ function raceproofEvidenceParticipant(): string
     return (string) app(RaceContext::class)->participantId();
 }
 
-function raceproofEvidenceConflict(QueryException $exception): JsonResponse
+/**
+ * Answers 503 only for the error the scenario provokes. Any other query error,
+ * such as a missing table, is thrown again and becomes a 500, so the scenario
+ * cannot pass on it.
+ *
+ * @param  'deadlock'|'lock_timeout'  $expected
+ */
+function raceproofEvidenceConflict(QueryException $exception, string $expected): JsonResponse
 {
+    $sqlState = (string) ($exception->errorInfo[0] ?? '');
+    $driverCode = (int) ($exception->errorInfo[1] ?? 0);
+    $pgsql = DB::connection()->getDriverName() === 'pgsql';
+    $matches = match ($expected) {
+        // PostgreSQL deadlock_detected; ER_LOCK_DEADLOCK on MySQL and MariaDB.
+        'deadlock' => $pgsql ? $sqlState === '40P01' : $driverCode === 1213,
+        // PostgreSQL lock_not_available; ER_LOCK_WAIT_TIMEOUT.
+        'lock_timeout' => $pgsql ? $sqlState === '55P03' : $driverCode === 1205,
+    };
+
+    if (! $matches) {
+        throw $exception;
+    }
+
     return response()->json([
-        'conflict' => true,
-        'sql_state' => $exception->errorInfo[0] ?? null,
+        'conflict' => $expected,
+        'sql_state' => $sqlState,
     ], 503);
 }
 
@@ -144,7 +165,7 @@ Route::post('/deadlock/broken', function (): JsonResponse {
             DB::table('scenario_metrics')->where('metric', 'deadlock_completed')->increment('value');
         });
     } catch (QueryException $exception) {
-        return raceproofEvidenceConflict($exception);
+        return raceproofEvidenceConflict($exception, 'deadlock');
     }
 
     return response()->json(['completed' => true], 201);
@@ -161,8 +182,11 @@ Route::post('/deadlock/fixed', function (): JsonResponse {
     return response()->json(['completed' => true], 201);
 });
 
+// broken: p2 waits for the lock with a short timeout and gives up.
+// fixed: p2 waits long enough to get the lock.
+// unexpected: p2 fails on a missing table instead; that must end as a 500.
 Route::post('/timeout/{mode}', function (string $mode): JsonResponse {
-    $broken = $mode === 'broken';
+    $broken = $mode !== 'fixed';
 
     if (raceproofEvidenceParticipant() === 'p1') {
         DB::transaction(function () use ($broken): void {
@@ -189,7 +213,7 @@ Route::post('/timeout/{mode}', function (string $mode): JsonResponse {
     $response = response()->json(['completed' => true], 201);
 
     try {
-        DB::transaction(function () use ($broken): void {
+        DB::transaction(function () use ($broken, $mode): void {
             $driver = DB::connection()->getDriverName();
 
             if ($driver === 'pgsql') {
@@ -199,19 +223,25 @@ Route::post('/timeout/{mode}', function (string $mode): JsonResponse {
                 DB::statement('SET SESSION innodb_lock_wait_timeout = '.($broken ? '1' : '3'));
             }
 
+            if ($mode === 'unexpected') {
+                DB::table('timeout_missing_table')->first();
+            }
+
             DB::table('timeout_rows')->where('id', 1)->lockForUpdate()->first();
             DB::table('scenario_metrics')->where('metric', 'timeout_completed')->increment('value');
         });
     } catch (QueryException $exception) {
-        $response = raceproofEvidenceConflict($exception);
-    }
-
-    if ($broken) {
-        race_point('timeout-gave-up');
+        $response = raceproofEvidenceConflict($exception, 'lock_timeout');
+    } finally {
+        // Also on an error that is thrown again, or p1 would hold the lock
+        // until the run times out.
+        if ($broken) {
+            race_point('timeout-gave-up');
+        }
     }
 
     return $response;
-})->whereIn('mode', ['broken', 'fixed']);
+})->whereIn('mode', ['broken', 'fixed', 'unexpected']);
 
 Route::post('/critical/broken', function (): JsonResponse {
     $stock = (int) DB::table('products')->where('id', 1)->value('stock');

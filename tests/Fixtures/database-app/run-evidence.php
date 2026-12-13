@@ -456,7 +456,11 @@ $fixed = evidenceRun('/api/timeout/fixed', 'timeout-lock-held');
 $fixedCompleted = (int) DB::table('scenario_metrics')->where('metric', 'timeout_completed')->value('value');
 evidenceStatuses($fixed, [201 => 2], 'timeout/fixed');
 evidenceAssert($fixedCompleted === 2, 'The bounded lock wait did not preserve both operations.');
-$scenarios['lock_timeout'] = compact('broken', 'brokenCompleted', 'fixed', 'fixedCompleted');
+
+// Another query error must not count as the lock timeout.
+$unexpected = evidenceRun('/api/timeout/unexpected', ['timeout-lock-held', 'timeout-gave-up']);
+evidenceStatuses($unexpected, [201 => 1, 500 => 1], 'timeout/unexpected');
+$scenarios['lock_timeout'] = compact('broken', 'brokenCompleted', 'fixed', 'fixedCompleted', 'unexpected');
 
 $critical = ['expected' => $iterations, 'broken_passed' => 0, 'fixed_passed' => 0];
 
