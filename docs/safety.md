@@ -77,8 +77,9 @@ containers, antivirus software and database networking can change timing.
 ## Versions and upgrades
 
 `raceproof/laravel` and `raceproof/runtime` follow semantic versioning and share
-one version number. There is no stable release yet; changes between betas are
-listed in [UPGRADING.md](../UPGRADING.md). Support for a PHP, Laravel, database
-or operating system version is dropped only in a major release, unless that
-version is no longer supported upstream or keeping it would be a security risk.
+one version number. There is no stable release yet; changes between
+prereleases are listed in [UPGRADING.md](../UPGRADING.md). Support for a PHP,
+Laravel, database or operating system version is dropped only in a major
+release, unless that version is no longer supported upstream or keeping it
+would be a security risk.
 Report security problems as described in [SECURITY.md](../SECURITY.md).

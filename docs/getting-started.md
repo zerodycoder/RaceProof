@@ -11,8 +11,8 @@ holds `race_point()`; require it as a normal dependency when your application
 code calls `race_point()`, so it still exists after `composer install --no-dev`:
 
 ```bash
-composer require raceproof/runtime:^1.0.0-beta.3@beta
-composer require raceproof/laravel:^1.0.0-beta.3@beta --dev
+composer require raceproof/runtime:^1.0.0-rc.1@RC
+composer require raceproof/laravel:^1.0.0-rc.1@RC --dev
 php artisan raceproof:install
 ```
 
