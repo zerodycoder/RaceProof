@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The release audit no longer tracks GitHub issues as release gates. A stable
+  tag still needs the verified upgrade from a published release.
+
 ## [1.0.0] - 2026-12-13
 
 First stable release. The package code is unchanged since 1.0.0-rc.1.

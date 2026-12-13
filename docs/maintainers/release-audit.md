@@ -1,6 +1,6 @@
 # Release audit status
 
-This reproducible audit runs before every release. It inventories executable controls, supported evidence, policies, artifact checks, and external gates from [`tools/audit/release-audit.json`](../../tools/audit/release-audit.json). It does not approve a release by itself: a stable tag also needs `composer release:gate` and the release workflow to pass.
+This reproducible audit runs before every release. It inventories executable controls, supported evidence, policies, and artifact checks from [`tools/audit/release-audit.json`](../../tools/audit/release-audit.json). It does not approve a release by itself: a stable tag also needs `composer release:gate` and the release workflow to pass.
 
 Audit definition prepared: 2026-12-13
 
@@ -53,12 +53,3 @@ The exact meaning and boundaries of these levels are in [the compatibility polic
 
 - Fresh install from deterministic Laravel/runtime ZIP artifacts: **automated** by `composer release:dry-run`.
 - Upgrade from a previously published artifact: **verified-from-published-artifacts**. An application upgraded both packages from the published `v1.0.0-beta.3` to the published `v1.0.0-rc.1` from Packagist and passed the same Doctor, runtime no-op and race smoke before and after the upgrade.
-
-## External release gates and outcome
-
-| Gate | Tracking issue | Status |
-| --- | ---: | --- |
-| `public-package-publication` | [#2](https://github.com/zerodycoder/RaceProof/issues/2) | verified |
-| `stable-release` | [#4](https://github.com/zerodycoder/RaceProof/issues/4) | blocked |
-
-Package publication gate #2 is **verified**. A stable tag needs a verified upgrade from a published release, which `composer release:gate` checks. Issue #4 tracks the 1.0 release and is closed after it is published; it is reported here but is not a pre-publication check.

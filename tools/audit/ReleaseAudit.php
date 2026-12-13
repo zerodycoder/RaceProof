@@ -44,7 +44,7 @@ final class ReleaseAudit
         $errors = [];
         self::exactKeys(
             $audit,
-            ['schema_version', 'prepared_on', 'controls', 'policies', 'matrix', 'artifacts', 'external_gates'],
+            ['schema_version', 'prepared_on', 'controls', 'policies', 'matrix', 'artifacts'],
             '$',
             $errors,
         );
@@ -58,7 +58,6 @@ final class ReleaseAudit
         self::policies($root, $audit['policies'] ?? null, $errors);
         self::matrix($root, $audit['matrix'] ?? null, $errors);
         self::artifacts($audit['artifacts'] ?? null, $errors);
-        self::externalGates($audit['external_gates'] ?? null, $errors);
         self::workflowSupplyChain($root, $errors);
 
         return array_values(array_unique($errors));
@@ -71,11 +70,10 @@ final class ReleaseAudit
         $policies = self::objectField($audit, 'policies');
         $matrix = self::objectField($audit, 'matrix');
         $artifacts = self::objectField($audit, 'artifacts');
-        $gates = self::listField($audit, 'external_gates');
         $lines = [
             '# Release audit status',
             '',
-            'This reproducible audit runs before every release. It inventories executable controls, supported evidence, policies, artifact checks, and external gates from [`tools/audit/release-audit.json`](../../tools/audit/release-audit.json). It does not approve a release by itself: a stable tag also needs `composer release:gate` and the release workflow to pass.',
+            'This reproducible audit runs before every release. It inventories executable controls, supported evidence, policies, and artifact checks from [`tools/audit/release-audit.json`](../../tools/audit/release-audit.json). It does not approve a release by itself: a stable tag also needs `composer release:gate` and the release workflow to pass.',
             '',
             'Audit definition prepared: '.self::stringField($audit, 'prepared_on'),
             '',
@@ -161,40 +159,6 @@ final class ReleaseAudit
         $lines[] = '- Upgrade from a previously published artifact: **'
             .$upgradeStatus.'**. '.$upgradeExplanation;
         $lines[] = '';
-        $lines[] = '## External release gates and outcome';
-        $lines[] = '';
-        $lines[] = '| Gate | Tracking issue | Status |';
-        $lines[] = '| --- | ---: | --- |';
-
-        $gateIssues = [];
-        $gateStatuses = [];
-
-        foreach ($gates as $gate) {
-            if (! self::isObject($gate)) {
-                throw new RuntimeException('Validated release gate unexpectedly changed shape.');
-            }
-
-            $issue = self::integerField($gate, 'issue');
-            $identifier = self::stringField($gate, 'id');
-            $gateIssues[$identifier] = $issue;
-            $gateStatuses[$identifier] = self::stringField($gate, 'status');
-            $lines[] = sprintf(
-                '| `%s` | [#%d](https://github.com/zerodycoder/RaceProof/issues/%d) | %s |',
-                $identifier,
-                $issue,
-                $issue,
-                self::stringField($gate, 'status'),
-            );
-        }
-
-        $lines[] = '';
-        $lines[] = sprintf(
-            'Package publication gate #%d is **%s**. A stable tag needs a verified upgrade from a published release, which `composer release:gate` checks. Issue #%d tracks the 1.0 release and is closed after it is published; it is reported here but is not a pre-publication check.',
-            $gateIssues['public-package-publication'],
-            $gateStatuses['public-package-publication'],
-            $gateIssues['stable-release'],
-        );
-        $lines[] = '';
 
         return implode("\n", $lines);
     }
@@ -217,23 +181,6 @@ final class ReleaseAudit
             $errors[] = 'The upgrade path from the previous published release is not verified.';
         }
 
-        foreach (self::listField($audit, 'external_gates') as $gate) {
-            if (! self::isObject($gate)) {
-                throw new RuntimeException('Validated release gate unexpectedly changed shape.');
-            }
-
-            if (
-                self::stringField($gate, 'id') !== 'stable-release'
-                && self::stringField($gate, 'status') !== 'verified'
-            ) {
-                $errors[] = sprintf(
-                    'External gate %s in issue #%d is not verified.',
-                    self::stringField($gate, 'id'),
-                    self::integerField($gate, 'issue'),
-                );
-            }
-        }
-
         return $errors;
     }
 
@@ -246,8 +193,7 @@ final class ReleaseAudit
      *     mutation_risk_hotspots: int,
      *     fresh_install: string,
      *     published_upgrade: string,
-     *     release_status: 'eligible'|'blocked',
-     *     blocked_issues: list<int>
+     *     release_status: 'eligible'|'blocked'
      * }
      */
     public static function machineEvidence(array $audit): array
@@ -259,18 +205,6 @@ final class ReleaseAudit
                 && ($control['mutation_hotspot'] ?? null) === true,
         );
         $artifacts = self::objectField($audit, 'artifacts');
-        $gates = self::listField($audit, 'external_gates');
-
-        $blockedIssues = array_values(array_map(
-            static function (array $gate): int {
-                return self::integerField($gate, 'issue');
-            },
-            array_filter(
-                $gates,
-                static fn (mixed $gate): bool => self::isObject($gate)
-                    && ($gate['status'] ?? null) !== 'verified',
-            ),
-        ));
         $upgradeStatus = self::stringField($artifacts, 'upgrade_from_published_release');
 
         return [
@@ -283,10 +217,9 @@ final class ReleaseAudit
             'mutation_risk_hotspots' => count($hotspots),
             'fresh_install' => self::stringField($artifacts, 'fresh_install'),
             'published_upgrade' => $upgradeStatus,
-            'release_status' => $blockedIssues === [] && $upgradeStatus === 'verified-from-published-artifacts'
+            'release_status' => $upgradeStatus === 'verified-from-published-artifacts'
                 ? 'eligible'
                 : 'blocked',
-            'blocked_issues' => $blockedIssues,
         ];
     }
 
@@ -573,55 +506,6 @@ final class ReleaseAudit
     }
 
     /** @param list<string> $errors */
-    private static function externalGates(mixed $value, array &$errors): void
-    {
-        $gates = self::list($value, '$.external_gates', $errors);
-
-        if ($gates === null) {
-            return;
-        }
-
-        $expected = [
-            'public-package-publication',
-            'stable-release',
-        ];
-        $actual = [];
-        $issues = [];
-
-        foreach ($gates as $index => $gate) {
-            $path = "$.external_gates[{$index}]";
-            $gate = self::object($gate, $path, $errors);
-
-            if ($gate === null) {
-                continue;
-            }
-
-            self::exactKeys($gate, ['id', 'issue', 'status'], $path, $errors);
-            $identifier = $gate['id'] ?? null;
-            $issue = $gate['issue'] ?? null;
-
-            if (! is_string($identifier) || ! is_int($issue) || $issue < 1) {
-                $errors[] = "{$path} must contain a string id and positive integer issue.";
-            } else {
-                $actual[] = $identifier;
-                $issues[] = $issue;
-            }
-
-            if (! in_array($gate['status'] ?? null, ['blocked', 'verified'], true)) {
-                $errors[] = "{$path}.status must be blocked or verified.";
-            }
-        }
-
-        if ($actual !== $expected) {
-            $errors[] = '$.external_gates must track the package-publication and stable-release gates in order.';
-        }
-
-        if (count(array_unique($issues)) !== count($issues)) {
-            $errors[] = '$.external_gates issue numbers must be unique.';
-        }
-    }
-
-    /** @param list<string> $errors */
     private static function workflowSupplyChain(string $root, array &$errors): void
     {
         foreach (['.github/workflows/tests.yml', '.github/workflows/release.yml'] as $file) {
@@ -883,18 +767,6 @@ final class ReleaseAudit
 
         if (! is_string($value)) {
             throw new RuntimeException("Validated release audit field {$field} is not a string.");
-        }
-
-        return $value;
-    }
-
-    /** @param array<string, mixed> $object */
-    private static function integerField(array $object, string $field): int
-    {
-        $value = $object[$field] ?? null;
-
-        if (! is_int($value)) {
-            throw new RuntimeException("Validated release audit field {$field} is not an integer.");
         }
 
         return $value;
