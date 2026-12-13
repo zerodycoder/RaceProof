@@ -119,7 +119,7 @@ final class ReleaseUpgradeTest extends TestCase
             $composer['scripts']['release:upgrade-dry-run'] ?? null,
         );
         self::assertSame(
-            'pending-from-published-beta',
+            'verified-from-published-artifacts',
             $audit['artifacts']['upgrade_from_published_release'] ?? null,
         );
     }

@@ -155,7 +155,7 @@ final class ReleaseAudit
         $upgradeExplanation = match ($upgradeStatus) {
             'blocked-no-published-baseline' => 'No tagged or Packagist baseline exists, so an upgrade claim would be synthetic.',
             'pending-from-published-beta' => '`v1.0.0-beta.1` is now the published baseline; a subsequent release must exercise the real upgrade.',
-            'verified-from-published-artifacts' => 'A real published-artifact upgrade has been verified.',
+            'verified-from-published-artifacts' => 'An application upgraded both packages from the published `v1.0.0-beta.3` to the published `v1.0.0-rc.1` from Packagist and passed the same Doctor, runtime no-op and race smoke before and after the upgrade.',
             default => throw new RuntimeException('Validated upgrade status unexpectedly changed.'),
         };
         $lines[] = '- Upgrade from a previously published artifact: **'
