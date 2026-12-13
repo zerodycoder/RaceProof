@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [1.0.0-rc.1] - 2026-12-13
+
 - Rewrote the README around a first test that needs no application changes,
   and removed the generated hero image, demo animation and social preview
   together with the Python script that rendered them.

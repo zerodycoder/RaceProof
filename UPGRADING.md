@@ -1,6 +1,6 @@
 # Upgrading RaceProof
 
-Signed `v1.0.0-beta.1` through `v1.0.0-beta.3` packages are published on GitHub
+Signed `v1.0.0-beta.1` through `v1.0.0-rc.1` packages are published on GitHub
 and Packagist; `v1.0.0-beta.1` is the first real upgrade baseline. Stable v1 is not published.
 
 ## Toward 1.0
@@ -23,7 +23,13 @@ be stated explicitly when true.
 ### From 1.0.0-beta.3 to 1.0
 
 RaceProof Studio, the remote worker transport, and the Redis coordinator are
-removed to keep the package small.
+removed to keep the package small. These changes ship in the release candidate;
+update both packages together:
+
+```bash
+composer require raceproof/runtime:^1.0.0-rc.1@RC
+composer require raceproof/laravel:^1.0.0-rc.1@RC --dev
+```
 
 #### Studio
 
