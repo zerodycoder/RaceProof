@@ -11,6 +11,22 @@ Route::post('/checkpoint', function () {
     return response()->json(['released' => true]);
 });
 
+Route::post('/crash', function () {
+    if (request()->header('X-Crash') === 'yes') {
+        exit(3);
+    }
+
+    return response()->json(['crashed' => false]);
+});
+
+Route::post('/optional-checkpoint', function () {
+    if (request()->header('X-Checkpoint') === 'yes') {
+        race_point('inside-request', 500);
+    }
+
+    return response()->json(['checkpoint' => request()->header('X-Checkpoint') === 'yes']);
+});
+
 Route::post('/bootstrap', function () {
     return response()->json([
         'environment' => getenv('RACEPROOF_BOOTSTRAP_ENV'),

@@ -36,7 +36,19 @@ final class RaceResultEdgeCasesTest extends TestCase
     {
         $runId = str_repeat('f', 32);
 
-        yield 'missing participants' => [new RaceResult($runId, 2, []), 'assertAllFinished', 'received 0'];
+        yield 'missing participants' => [
+            new RaceResult($runId, 2, []),
+            'assertAllFinished',
+            'Expected all 2 participants to finish; received 0 participant result(s).',
+        ];
+        yield 'crashed participant' => [new RaceResult($runId, 2, [
+            new ParticipantResult($runId, 'p1', 200, 1, 2),
+            ParticipantResult::workerFailure($runId, 'p2', 'Worker exited without a result with exit code 255.'),
+        ]), 'assertAllFinished', 'Expected all 2 participants to finish; p2 did not finish: Worker exited without a result with exit code 255.'."\n"];
+        yield 'missing and crashed participants' => [new RaceResult($runId, 3, [
+            ParticipantResult::workerFailure($runId, 'p1', 'crashed'),
+            ParticipantResult::workerFailure($runId, 'p2', 'stopped'),
+        ]), 'assertAllFinished', 'finish; received 2 participant result(s); p1 did not finish: crashed; p2 did not finish: stopped.'."\n"];
         yield 'worker failure' => [new RaceResult($runId, 1, [
             ParticipantResult::workerFailure($runId, 'p1', 'crashed'),
         ]), 'assertNoWorkerFailures', 'p1: crashed'];
@@ -50,6 +62,17 @@ final class RaceResultEdgeCasesTest extends TestCase
         ]), 'assertStartSpreadBelow', 'below 1.00 ms'];
         yield 'timeout' => [new RaceResult($runId, 1, [], true), 'assertNoTimeouts', 'timed out'];
         yield 'invariant' => [new RaceResult($runId, 1, []), 'assertInvariant', 'custom invariant'];
+    }
+
+    public function test_an_application_exception_still_counts_as_finished(): void
+    {
+        $runId = str_repeat('f', 32);
+        $result = new RaceResult($runId, 2, [
+            new ParticipantResult($runId, 'p1', 201, 1, 2),
+            new ParticipantResult($runId, 'p2', 500, 1, 2, exceptionClass: 'RuntimeException'),
+        ]);
+
+        self::assertSame($result, $result->assertAllFinished());
     }
 
     #[DataProvider('failingAssertions')]

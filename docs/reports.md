@@ -75,15 +75,17 @@ values. The types are `run.created`, `run.spawn_timed_out`, `run.timed_out`,
 `participant.bootstrap_started`, `participant.bootstrap_completed`,
 `participant.bootstrap_failed`, `participant.ready`, `participant.finished`,
 `participant.early_exit`, `participant.exited`, `barrier.start_released`,
-`checkpoint.reached` and `checkpoint.released`. Queue races add
+`checkpoint.reached`, `checkpoint.released` and `checkpoint.unreleased`
+(`data.reached` of `data.expected` participants reached it). Queue races add
 `queue.job_reserved`, `queue.participant_started`, `queue.attempt_started`,
 `queue.attempt_failed`, `queue.attempt_completed`, `queue.participant_completed`
 and `queue.reservation_timed_out`.
 
 In PHP, `$result->timeline` holds the parsed events: `events`, `warnings`, and
 `ofType('checkpoint.reached')` to filter. A broken or partial line is skipped
-and listed in `warnings`. When the run itself cannot finish, RaceProof throws
-`RaceExecutionFailed`; its `result` property holds what was collected.
+and listed in `warnings`. When the run itself cannot finish, or a registered
+checkpoint was never released, RaceProof throws `RaceExecutionFailed`; its
+`result` property holds what was collected.
 
 ## JSON and JUnit
 

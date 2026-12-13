@@ -57,6 +57,7 @@ public function test_the_last_item_is_sold_only_once(): void
 
     $result->assertAllFinished();
     $result->assertStatusCount(201, 1);
+    $result->assertStatusCount(409, 4);
     $this->assertSame(0, $product->fresh()->stock);
 }
 ```
@@ -65,6 +66,10 @@ All five workers send the request at the same moment. That finds many races,
 but not on every run: against the broken endpoint in
 [the overselling example](examples/overselling/README.md), five workers
 oversold in 19 of 20 runs on one machine, and two workers in 6 of 20.
+
+`assertAllFinished()` fails if a worker crashed or never returned a result.
+Count the losing responses too: a test that only counts the 201 would still
+pass if the other four requests ended in a 500.
 
 ## Make it fail every time
 
@@ -93,7 +98,10 @@ Every worker stops at `checkout-read` until all of them are there, then they go
 on together, so all of them act on the same stock. `race_point()` comes from the
 small `raceproof/runtime` package, which your application requires as a normal
 dependency (`composer require raceproof/runtime:^1.0`). Outside a
-race it returns at once and does nothing. See [checkpoints](docs/checkpoints.md).
+race it returns at once and does nothing. If the workers finish without all of
+them reaching `checkout-read`, for example because the call was removed,
+`run()` throws instead of passing without a race. See
+[checkpoints](docs/checkpoints.md).
 
 ## When it fails
 

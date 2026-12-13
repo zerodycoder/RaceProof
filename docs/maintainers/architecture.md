@@ -83,7 +83,9 @@ exception that escapes the executor is captured with its class and redacted
 message. Early exit, spawn timeout, run timeout and exit without a result have
 their own messages, with the exit code and capped, redacted output when
 available. Parent-side failures throw `RaceExecutionFailed` with a partial
-`RaceResult`.
+`RaceResult`. So does a run whose workers all stopped while a registered
+checkpoint had not been reached by every participant: it never released, so
+the run did not race.
 
 ## Timeline
 
