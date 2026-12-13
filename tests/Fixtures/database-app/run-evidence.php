@@ -93,14 +93,18 @@ if ($migrationStatus !== 0) {
     throw new RuntimeException('The isolated evidence migration failed: '.Artisan::output());
 }
 
-/** @return array<int, int> */
-function evidenceRun(string $uri, string $checkpoint, int $participants = 2): array
+/** @param string|list<string> $checkpoints @return array<int, int> */
+function evidenceRun(string $uri, string|array $checkpoints, int $participants = 2): array
 {
-    $result = race()
+    $race = race()
         ->participants($participants)
-        ->postJson($uri)
-        ->releaseWhenAllReach($checkpoint)
-        ->run();
+        ->postJson($uri);
+
+    foreach ((array) $checkpoints as $checkpoint) {
+        $race->releaseWhenAllReach($checkpoint);
+    }
+
+    $result = $race->run();
 
     $result->assertAllFinished()
         ->assertNoTimeouts()
@@ -442,7 +446,7 @@ $scenarios['deadlock'] = compact('broken', 'brokenCompleted', 'fixed', 'fixedCom
 DB::table('timeout_rows')->delete();
 DB::table('timeout_rows')->insert(['id' => 1, 'value' => 0]);
 DB::table('scenario_metrics')->updateOrInsert(['metric' => 'timeout_completed'], ['value' => 0]);
-$broken = evidenceRun('/api/timeout/broken', 'timeout-lock-held');
+$broken = evidenceRun('/api/timeout/broken', ['timeout-lock-held', 'timeout-gave-up']);
 $brokenCompleted = (int) DB::table('scenario_metrics')->where('metric', 'timeout_completed')->value('value');
 evidenceStatuses($broken, [201 => 1, 503 => 1], 'timeout/broken');
 evidenceAssert($brokenCompleted === 1, 'The broken lock timeout did not reject the blocked operation.');

@@ -78,6 +78,11 @@ $result->assertInvariant(
 - MySQL's `innodb_lock_wait_timeout` is in whole seconds. PostgreSQL's
   `lock_timeout` takes milliseconds; set it with `SET LOCAL` so it ends with the
   transaction.
+- To test a lock timeout, let the worker that holds the lock wait at a second
+  checkpoint that the blocked worker reaches after it gives up. Do not hold the
+  lock with `sleep()`: an engine can end the wait late (MariaDB before 10.6
+  checks lock waits once per second), so the blocked worker sometimes gets the
+  lock.
 - For "only one may claim this" rules, keep a unique index as the guard. A check
   before the insert is not enough. `insertOrIgnore` uses each engine's own
   conflict handling.

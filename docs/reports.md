@@ -150,7 +150,10 @@ The JSON report has `schema_version` 1:
 ```
 
 The run `outcome` is `passed`, `failed` or `timed_out`; a run with a registered
-checkpoint that was never released is `failed`. Each expected
+checkpoint that was never released is `failed`. `completed_participants` counts
+the participants that finished, by the same rule as `assertAllFinished()`: a
+response with any status or an application exception counts, a worker error or
+a missing result does not. Each expected
 participant appears once, with outcome `success`, `http_failure`,
 `application_exception`, `worker_error` or `missing`; a missing result is never
 counted as a success. Removing a key or changing its type or meaning needs a
