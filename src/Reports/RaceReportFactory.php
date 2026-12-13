@@ -83,7 +83,11 @@ final readonly class RaceReportFactory
             runId: $result->runId,
             outcome: $outcome,
             expectedParticipants: $result->expectedParticipants,
-            completedParticipants: count($result->participants),
+            // Same rule as RaceResult::assertAllFinished(): a worker error is not a finish.
+            completedParticipants: count(array_filter(
+                $result->participants,
+                static fn (ParticipantResult $participant): bool => $participant->workerError === null,
+            )),
             failedParticipants: $failedParticipants,
             statuses: $result->statuses(),
             startSpreadMs: $result->startSpreadMs(),

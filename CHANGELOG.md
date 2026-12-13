@@ -21,6 +21,10 @@ changes; it is released as 1.0.1 because both packages share one version.
   `race_point()` call was removed from the application still passed, without
   the workers waiting for each other. The timeline records a
   `checkpoint.unreleased` event, and the JSON report's `outcome` is `failed`.
+- The JSON report's `completed_participants`, the JUnit
+  `raceproof.completed_participants` property and the human report count only
+  participants that finished. Before, they counted every recorded result, so
+  five workers of which four crashed reported five completed.
 - The JUnit report adds a `RaceProof.Run` testcase with an `<error>` for each
   checkpoint that was never released, so the run is not green when every
   participant passed.

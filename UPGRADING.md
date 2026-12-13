@@ -41,6 +41,8 @@ composer require raceproof/laravel:^1.0 --dev
   where they stopped. The run's artifacts are kept.
 - The JUnit report adds a `RaceProof.Run` testcase with an error for each such
   checkpoint, so CI that counts testcases sees one more per checkpoint.
+- The JSON report's `completed_participants` and the JUnit property of the same
+  name no longer count participants with a worker error.
 - A response body that is not valid UTF-8 is stored with U+FFFD in place of the
   invalid bytes instead of making the participant a worker failure.
 - Deprecated paths: none.

@@ -15,6 +15,8 @@ use RaceProof\Laravel\Exceptions\RaceAssertionFailed;
 use RaceProof\Laravel\Exceptions\RaceExecutionFailed;
 use RaceProof\Laravel\ParticipantBuilder;
 use RaceProof\Laravel\RaceBuilder;
+use RaceProof\Laravel\Reports\HumanReporter;
+use RaceProof\Laravel\Reports\JsonReporter;
 use RaceProof\Laravel\Results\RaceResult;
 
 /**
@@ -67,6 +69,16 @@ final class RunIntegrityTest extends TestCase
                     $exception->getMessage(),
                 );
             }
+
+            /** @var array{run: array<string, mixed>} $json */
+            $json = json_decode($result->report($this->app()->make(JsonReporter::class)), true, 512, JSON_THROW_ON_ERROR);
+            self::assertSame('failed', $json['run']['outcome']);
+            self::assertSame(2, $json['run']['completed_participants']);
+            self::assertSame(1, $json['run']['failed_participants']);
+            self::assertStringContainsString(
+                'participants: 2/3 completed; 1 failed',
+                $result->report($this->app()->make(HumanReporter::class)),
+            );
         } finally {
             $this->cleanup($result);
         }
@@ -222,6 +234,13 @@ final class RunIntegrityTest extends TestCase
         self::assertCount(1, $events);
         self::assertSame('inside-request', $events[0]->checkpoint);
         self::assertSame(['reached' => $reached, 'expected' => 3], $events[0]->data);
+    }
+
+    private function app(): Application
+    {
+        self::assertNotNull($this->app);
+
+        return $this->app;
     }
 
     private function cleanup(RaceResult $result): void

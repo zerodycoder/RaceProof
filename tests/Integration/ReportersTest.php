@@ -31,7 +31,7 @@ final class ReportersTest extends TestCase
         self::assertSame(RaceReport::SCHEMA_VERSION, $report->schemaVersion);
         self::assertSame('timed_out', $report->outcome);
         self::assertSame(5, $report->expectedParticipants);
-        self::assertSame(4, $report->completedParticipants);
+        self::assertSame(3, $report->completedParticipants);
         self::assertSame(4, $report->failedParticipants);
         self::assertSame([200 => 1, 409 => 1], $report->statuses);
         self::assertCount(5, $report->participants);
@@ -60,7 +60,7 @@ final class ReportersTest extends TestCase
                 'run_id' => str_repeat('a', 32),
                 'outcome' => 'timed_out',
                 'expected_participants' => 5,
-                'completed_participants' => 4,
+                'completed_participants' => 3,
                 'failed_participants' => 4,
                 'statuses' => [200 => 1, 409 => 1],
                 'start_spread_ms' => 1.5,
