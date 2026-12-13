@@ -82,8 +82,7 @@ repeats it, writing to
 [`tools/audit/release-audit.json`](../../tools/audit/release-audit.json);
 regenerate the page with `composer release:audit-report`, never by hand. Stable
 tags also run `composer release:gate`, which fails until the upgrade from a
-published release is marked verified. Issue #4 tracks the stable release itself
-and is closed only after it is published.
+published release is marked verified.
 
 ## Publish
 

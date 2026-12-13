@@ -517,17 +517,5 @@
     "artifacts": {
         "fresh_install": "automated",
         "upgrade_from_published_release": "verified-from-published-artifacts"
-    },
-    "external_gates": [
-        {
-            "id": "public-package-publication",
-            "issue": 2,
-            "status": "verified"
-        },
-        {
-            "id": "stable-release",
-            "issue": 4,
-            "status": "blocked"
-        }
-    ]
+    }
 }

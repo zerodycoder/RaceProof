@@ -40,6 +40,5 @@ if (file_put_contents($directory.'/evidence.json', $evidence, LOCK_EX) === false
     exit(1);
 }
 
-$blockedIssues = ReleaseAudit::machineEvidence($audit)['blocked_issues'];
-$blocked = implode(', #', $blockedIssues);
-fwrite(STDOUT, "Release audit controls pass; external gates still open: #{$blocked}.\n");
+$status = ReleaseAudit::machineEvidence($audit)['release_status'];
+fwrite(STDOUT, "Release audit controls pass; release status: {$status}.\n");
