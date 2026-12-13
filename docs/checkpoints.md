@@ -32,6 +32,10 @@ timeout in milliseconds for that checkpoint. Names may contain letters, digits,
 `.`, `_` and `-`. After release, the operating system and the database decide
 the order; a checkpoint makes the overlap happen, it does not replay a schedule.
 
+Each name releases once per run. A later `race_point()` with the same name, in
+a loop or a queue retry, is recorded but returns at once, so use a separate
+name for each place the workers should meet.
+
 If every worker finishes while a registered checkpoint was not reached by all of
 them, the run fails: `run()` throws `RaceExecutionFailed` (`Checkpoint [...] was
 reached by 0/5 participants, so it was never released.`) and keeps the run's

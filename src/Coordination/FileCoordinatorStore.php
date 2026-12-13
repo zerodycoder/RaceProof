@@ -380,7 +380,12 @@ final class FileCoordinatorStore implements CoordinatorStore
     private function encode(JsonSerializable $value): string
     {
         try {
-            return json_encode($value, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+            // A binary or non-UTF-8 response body must not turn a finished
+            // participant into a worker failure.
+            return json_encode(
+                $value,
+                JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE,
+            );
         } catch (JsonException $exception) {
             throw new RaceProofException('Unable to encode RaceProof data.', 0, $exception);
         }

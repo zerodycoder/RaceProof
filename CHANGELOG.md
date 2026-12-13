@@ -17,8 +17,17 @@ because of them now fail; see the versioning policy for fixes like these.
   `race_point()` call was removed from the application still passed, without
   the workers waiting for each other. The timeline records a
   `checkpoint.unreleased` event, and the JSON report's `outcome` is `failed`.
+- The JUnit report adds a `RaceProof.Run` testcase with an `<error>` for each
+  checkpoint that was never released, so the run is not green when every
+  participant passed.
+- A response body longer than `capture.response_body_bytes` is cut on a UTF-8
+  character boundary, and a body that is not valid UTF-8 (binary, or another
+  encoding) is stored with U+FFFD in place of the invalid bytes. Before, such a
+  body failed to encode and the participant became a worker failure.
 - The README's first test also counts the 409 responses, so a run where the
   losing requests fail with a 500 does not pass.
+- Documented that a checkpoint name releases once per run, and that
+  `raceproof:clean` also deletes a run that is still running.
 - The release audit no longer tracks GitHub issues as release gates. A stable
   tag still needs the verified upgrade from a published release.
 

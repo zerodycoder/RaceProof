@@ -143,6 +143,34 @@ final class RunIntegrityTest extends TestCase
         self::assertNull($result->artifactPath);
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function test_a_response_body_cut_inside_a_character_or_not_utf8_still_finishes(): void
+    {
+        $result = $this->race()
+            ->participants(3)
+            ->postJson('/api/body')
+            ->forParticipant('p1', fn (ParticipantBuilder $participant) => $participant
+                ->withHeaders(['X-Body' => 'persian']))
+            ->forParticipant('p2', fn (ParticipantBuilder $participant) => $participant
+                ->withHeaders(['X-Body' => 'binary']))
+            ->run();
+
+        $result
+            ->assertAllFinished()
+            ->assertNoWorkerFailures()
+            ->assertStatusCount(200, 3);
+
+        $persian = (string) $result->participant('p1')?->body;
+        self::assertTrue(mb_check_encoding($persian, 'UTF-8'));
+        self::assertSame(16_383, strlen($persian));
+        self::assertStringStartsWith('aسلام دنیا ', $persian);
+        self::assertTrue(mb_check_encoding((string) $result->participant('p2')?->body, 'UTF-8'));
+        self::assertStringStartsWith("\u{FFFD}PNG", (string) $result->participant('p2')?->body);
+        self::assertSame('plain', $result->participant('p3')?->body);
+        self::assertNull($result->artifactPath);
+    }
+
     private function race(): RaceBuilder
     {
         putenv('APP_ENV=testing');

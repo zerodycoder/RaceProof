@@ -131,7 +131,10 @@ final readonly class KernelRequestExecutor implements RequestExecutor
     {
         $limit = max(0, ConfigValue::integer($this->config, 'raceproof.capture.response_body_bytes', 16_384));
 
-        return substr((string) $response->getContent(), 0, $limit);
+        $body = (string) $response->getContent();
+
+        // A byte cut can split a multibyte character; mb_strcut() never does.
+        return strlen($body) <= $limit ? $body : mb_strcut($body, 0, $limit, 'UTF-8');
     }
 
     /** @return array<string, string> */

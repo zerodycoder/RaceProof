@@ -19,6 +19,16 @@ Route::post('/crash', function () {
     return response()->json(['crashed' => false]);
 });
 
+Route::post('/body', function () {
+    return match (request()->header('X-Body')) {
+        // One ASCII byte, then two-byte characters: a 16384-byte cut lands
+        // in the middle of a character.
+        'persian' => response('a'.str_repeat('سلام دنیا ', 2_000), 200, ['Content-Type' => 'text/plain; charset=UTF-8']),
+        'binary' => response("\x89PNG\r\n\x1a\n\xff\xfe\x00\x80", 200, ['Content-Type' => 'image/png']),
+        default => response('plain'),
+    };
+});
+
 Route::post('/optional-checkpoint', function () {
     match (request()->header('X-Checkpoint')) {
         'yes' => race_point('inside-request'),

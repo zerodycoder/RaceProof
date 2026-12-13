@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RaceProof\Laravel\Reports;
 
 use RaceProof\Laravel\Contracts\Reporter;
+use RaceProof\Laravel\Data\TimelineEvent;
 use RaceProof\Laravel\Results\RaceResult;
 
 final readonly class JUnitReporter implements Reporter
@@ -31,6 +32,12 @@ final readonly class JUnitReporter implements Reporter
 
         if ($report->timedOut) {
             $testCases[] = $this->timeoutTestCase($report);
+            $errors++;
+        }
+
+        // Every participant can pass while the run itself did not race.
+        foreach ($result->timeline?->ofType('checkpoint.unreleased') ?? [] as $event) {
+            $testCases[] = $this->unreleasedCheckpointTestCase($report, $event);
             $errors++;
         }
 
@@ -114,6 +121,23 @@ final readonly class JUnitReporter implements Reporter
         return implode("\n", [
             '    <testcase classname="RaceProof.Run" name="timeout" time="'.$this->seconds($report->durationMs).'">',
             '      <error type="timeout" message="'.$this->xml($message).'">'.$this->xml($message).'</error>',
+            '    </testcase>',
+        ]);
+    }
+
+    private function unreleasedCheckpointTestCase(RaceReport $report, TimelineEvent $event): string
+    {
+        $checkpoint = (string) $event->checkpoint;
+        $message = sprintf(
+            'Checkpoint [%s] was reached by %s/%s participants, so it was never released.',
+            $checkpoint,
+            is_int($event->data['reached'] ?? null) ? $event->data['reached'] : '?',
+            is_int($event->data['expected'] ?? null) ? $event->data['expected'] : $report->expectedParticipants,
+        );
+
+        return implode("\n", [
+            '    <testcase classname="RaceProof.Run" name="'.$this->xml('checkpoint '.$checkpoint).'" time="'.$this->seconds($report->durationMs).'">',
+            '      <error type="checkpoint_unreleased" message="'.$this->xml($message).'">'.$this->xml($message).'</error>',
             '    </testcase>',
         ]);
     }

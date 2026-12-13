@@ -96,7 +96,7 @@ final readonly class RaceOrchestrator implements RaceRunner
             $results = $this->collectResults($plan, $processes, $timedOut);
             $unreleased = $timedOut ? [] : $this->unreleasedCheckpoints($plan, $released);
 
-            foreach ($unreleased as $checkpoint => $reached) {
+            foreach ($unreleased as [$checkpoint, $reached]) {
                 $this->store->recordEvent(TimelineEvent::make($plan->runId, 'checkpoint.unreleased', checkpoint: $checkpoint, data: [
                     'reached' => $reached,
                     'expected' => $plan->participants,
@@ -265,8 +265,10 @@ final readonly class RaceOrchestrator implements RaceRunner
      * race_point() was removed or moved off the path the race takes, and the
      * run then proves nothing about the race it was written for.
      *
+     * Pairs, not a keyed array: PHP turns a name such as "123" into an int key.
+     *
      * @param  array<string, true>  $released
-     * @return array<string, int> reached count by checkpoint
+     * @return list<array{string, int}> checkpoint name and reached count
      */
     private function unreleasedCheckpoints(RacePlan $plan, array $released): array
     {
@@ -280,19 +282,19 @@ final readonly class RaceOrchestrator implements RaceRunner
             $reached = $this->store->checkpointCount($plan->runId, $checkpoint);
 
             if ($reached < $plan->participants) {
-                $unreleased[$checkpoint] = $reached;
+                $unreleased[] = [$checkpoint, $reached];
             }
         }
 
         return $unreleased;
     }
 
-    /** @param array<string, int> $unreleased */
+    /** @param list<array{string, int}> $unreleased */
     private function unreleasedMessage(RacePlan $plan, array $unreleased): string
     {
         $sentences = [];
 
-        foreach ($unreleased as $checkpoint => $reached) {
+        foreach ($unreleased as [$checkpoint, $reached]) {
             $sentences[] = "Checkpoint [{$checkpoint}] was reached by {$reached}/{$plan->participants} participants, so it was never released.";
         }
 

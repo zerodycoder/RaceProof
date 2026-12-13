@@ -209,6 +209,40 @@ final class RaceOrchestratorLifecycleTest extends TestCase
         self::assertSame(1, $processes['p2']->waitCalls);
     }
 
+    public function test_a_numeric_checkpoint_name_is_reported_unreleased_as_a_string(): void
+    {
+        $plan = $this->plan(checkpoints: ['123']);
+        $store = new LifecycleCoordinatorStore;
+        $store->ready = 2;
+        $store->storedResults = [
+            $this->participant($plan, 'p1', 200),
+            $this->participant($plan, 'p2', 200),
+        ];
+        $processes = [
+            'p1' => new LifecycleWorkerProcess(running: false),
+            'p2' => new LifecycleWorkerProcess(running: false),
+        ];
+
+        try {
+            $this->orchestrator($store, new LifecycleProcessFactory($processes), new LifecycleClock([0]))
+                ->run($plan);
+            self::fail('A run with an unreleased checkpoint passed.');
+        } catch (RaceExecutionFailed $exception) {
+            self::assertStringStartsWith(
+                'Checkpoint [123] was reached by 0/2 participants, so it was never released.',
+                $exception->getMessage(),
+            );
+            self::assertNull($exception->getPrevious());
+            self::assertSame(
+                ['123'],
+                array_map(
+                    static fn (TimelineEvent $event): ?string => $event->checkpoint,
+                    $exception->result->timeline?->ofType('checkpoint.unreleased') ?? [],
+                ),
+            );
+        }
+    }
+
     public function test_a_checkpoint_every_participant_reached_after_the_last_poll_is_not_reported_unreleased(): void
     {
         $plan = $this->plan(checkpoints: ['after-read']);

@@ -49,7 +49,8 @@ without a worker error or exception. That means a
 run with fine responses is deleted even when your invariant fails. Other runs
 are kept, and the failure report prints their path. To keep every run, set
 `'cleanup_successful_runs' => false` under `runner` in `config/raceproof.php`.
-`php artisan raceproof:clean` deletes all kept runs. These files can hold
+`php artisan raceproof:clean` deletes all kept runs, including one that is
+still running, so don't run it while race tests run. These files can hold
 credentials; see [safety](safety.md#what-raceproof-writes-to-disk).
 
 ## Timeline
@@ -157,7 +158,8 @@ new `schema_version`.
 
 The JUnit file has one testcase per participant. A non-2xx/3xx status becomes a
 `<failure>`; exceptions, worker errors and missing results become an `<error>`; a
-timed-out run adds a `RaceProof.Run` testcase with an `<error>`. Headers and
+timed-out run adds a `RaceProof.Run` testcase with an `<error>`, and so does
+each checkpoint that was never released (`checkpoint <name>`). Headers and
 bodies go into `<system-out>`. JUnit does not know which statuses your test
 expects, so a 409 is a failure there even when the test wanted it.
 
