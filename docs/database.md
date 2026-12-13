@@ -74,7 +74,11 @@ $result->assertInvariant(
 ## MySQL and PostgreSQL
 
 - Both engines pick a deadlock victim, but the error code and message differ.
-  Assert the outcome (one conflict, one commit), not the message text.
+  Assert the outcome (one conflict, one commit), not the message text. Turn only
+  the error you expect into the conflict response (MySQL and MariaDB: 1213
+  deadlock, 1205 lock wait timeout; PostgreSQL SQLSTATE `40P01` and `55P03`), so
+  that another query error, such as a missing table, cannot pass as the
+  conflict.
 - MySQL's `innodb_lock_wait_timeout` is in whole seconds. PostgreSQL's
   `lock_timeout` takes milliseconds; set it with `SET LOCAL` so it ends with the
   transaction.

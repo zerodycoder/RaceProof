@@ -13,11 +13,30 @@ function raceproofEvidenceParticipant(): string
     return (string) app(RaceContext::class)->participantId();
 }
 
-function raceproofEvidenceConflict(QueryException $exception): JsonResponse
+/**
+ * Answers 503 only for the error the scenario provokes. Any other query error,
+ * such as a missing table, is thrown again and becomes a 500, so the scenario
+ * cannot pass on it.
+ *
+ * @param  'deadlock'|'lock_timeout'  $expected
+ */
+function raceproofEvidenceConflict(QueryException $exception, string $expected): JsonResponse
 {
+    $sqlState = (string) ($exception->errorInfo[0] ?? '');
+    $driverCode = (int) ($exception->errorInfo[1] ?? 0);
+    $matches = DB::connection()->getDriverName() === 'pgsql'
+        // deadlock_detected and lock_not_available
+        ? $sqlState === ($expected === 'deadlock' ? '40P01' : '55P03')
+        // ER_LOCK_DEADLOCK and ER_LOCK_WAIT_TIMEOUT on MySQL and MariaDB
+        : $driverCode === ($expected === 'deadlock' ? 1213 : 1205);
+
+    if (! $matches) {
+        throw $exception;
+    }
+
     return response()->json([
-        'conflict' => true,
-        'sql_state' => $exception->errorInfo[0] ?? null,
+        'conflict' => $expected,
+        'sql_state' => $sqlState,
     ], 503);
 }
 
@@ -144,7 +163,7 @@ Route::post('/deadlock/broken', function (): JsonResponse {
             DB::table('scenario_metrics')->where('metric', 'deadlock_completed')->increment('value');
         });
     } catch (QueryException $exception) {
-        return raceproofEvidenceConflict($exception);
+        return raceproofEvidenceConflict($exception, 'deadlock');
     }
 
     return response()->json(['completed' => true], 201);
@@ -203,7 +222,7 @@ Route::post('/timeout/{mode}', function (string $mode): JsonResponse {
             DB::table('scenario_metrics')->where('metric', 'timeout_completed')->increment('value');
         });
     } catch (QueryException $exception) {
-        $response = raceproofEvidenceConflict($exception);
+        $response = raceproofEvidenceConflict($exception, 'lock_timeout');
     }
 
     if ($broken) {
