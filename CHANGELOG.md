@@ -23,7 +23,9 @@ because of them now fail; see the versioning policy for fixes like these.
 - A response body longer than `capture.response_body_bytes` is cut on a UTF-8
   character boundary, and a body that is not valid UTF-8 (binary, or another
   encoding) is stored with U+FFFD in place of the invalid bytes. Before, such a
-  body failed to encode and the participant became a worker failure.
+  body failed to encode and the participant became a worker failure. Request
+  input in the plan is still encoded strictly, so workers never send other
+  bytes than the test gave.
 - The README's first test also counts the 409 responses, so a run where the
   losing requests fail with a 500 does not pass.
 - Documented that a checkpoint name releases once per run, and that
