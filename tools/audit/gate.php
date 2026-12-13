@@ -12,7 +12,7 @@ $errors = ReleaseAudit::stableGateErrors($root, $audit);
 $auditReport = file_get_contents($root.'/docs/maintainers/release-audit.md');
 
 if (! is_string($auditReport) || $auditReport !== ReleaseAudit::render($audit)) {
-    $errors[] = 'The generated pre-release audit report is stale.';
+    $errors[] = 'The generated release audit report is stale.';
 }
 
 if ($errors !== []) {
@@ -20,4 +20,4 @@ if ($errors !== []) {
     exit(1);
 }
 
-fwrite(STDOUT, "Stable release gate is backed by the published upgrade and the pre-release audit.\n");
+fwrite(STDOUT, "Stable release gate is backed by the published upgrade and the release audit.\n");

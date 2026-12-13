@@ -11,16 +11,14 @@ require __DIR__.'/Release.php';
 require __DIR__.'/UpgradeRehearsal.php';
 
 $configuredBaseline = getenv('RACEPROOF_UPGRADE_BASELINE');
-$configuredCandidate = getenv('RACEPROOF_UPGRADE_CANDIDATE');
 $baseline = is_string($configuredBaseline) && $configuredBaseline !== ''
     ? $configuredBaseline
     : '1.0.0-beta.1';
-$candidate = Release::argument(
-    1,
-    is_string($configuredCandidate) && $configuredCandidate !== ''
-        ? $configuredCandidate
-        : '1.0.0-rc.1',
-);
+$candidate = Release::argument(1, UpgradeRehearsal::candidateVersion(
+    getenv('RACEPROOF_UPGRADE_CANDIDATE'),
+    getenv('RACEPROOF_RELEASE_DRY_RUN_VERSION'),
+    Release::checkoutVersion($root),
+));
 $output = $root.'/build/release/upgrade/'.$candidate;
 $artifacts = $output.'/artifacts';
 $fixture = $output.'/application';

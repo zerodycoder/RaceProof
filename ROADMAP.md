@@ -19,7 +19,7 @@ A stable v1 requires all of the following:
 - the supported matrix, public API, upgrade policy, and security policy are documented;
 - at least four complete broken/fixed demonstrations exist.
 
-1.0 ships after the final audit below and a release candidate.
+1.0.0 follows the final audit below and the `1.0.0-rc.1` release candidate.
 
 ## Milestones
 
@@ -73,7 +73,7 @@ reporters.
 - [x] Automated tagged releases and Packagist publication
 - [x] Four polished end-to-end demonstrations
 - [ ] ~~Public beta evidence and adoption gates~~ (dropped before 1.0; 1.0 ships after the final audit and a release candidate instead)
-- [ ] Final security, compatibility, reliability, and documentation audit
+- [x] Final security, compatibility, reliability, and documentation audit ([release audit](docs/maintainers/release-audit.md))
 
 ### Enterprise foundations - pre-adoption hardening
 

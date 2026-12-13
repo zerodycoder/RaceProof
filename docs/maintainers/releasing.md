@@ -1,6 +1,6 @@
 # Releasing
 
-Signed prereleases are on Packagist; no stable tag may be created until the
+Signed releases are on Packagist. A stable tag is created only when the
 release audit allows it. The release workflow stops on a missing secret, an
 unsigned tag, a commit outside `main`, missing CI, version drift or missing
 Packagist metadata.
@@ -71,8 +71,11 @@ this repository.
 `release:dry-run` builds both ZIP archives twice, compares their SHA-256 hashes,
 installs them together and checks that a production checkpoint is a no-op. Its
 `release:upgrade-dry-run` step installs `v1.0.0-beta.1` from Packagist in a
-throwaway Laravel app, runs a smoke test, upgrades to local `1.0.0-rc.1`
-archives (or `RACEPROOF_UPGRADE_CANDIDATE`) and repeats it, writing to
+throwaway Laravel app, runs a smoke test, upgrades to local archives of the
+release version (`RACEPROOF_UPGRADE_CANDIDATE`, else
+`RACEPROOF_RELEASE_DRY_RUN_VERSION`, which the release workflow sets to the
+tag's version, else the version `prepare.php` wrote into `composer.json`) and
+repeats it, writing to
 `build/release/upgrade`. It only counts when rerun on the exact candidate.
 
 `release:audit` checks [the release audit](release-audit.md) against

@@ -39,8 +39,8 @@ from `raceproof/laravel`. If your application code calls them, require the
 runtime directly:
 
 ```bash
-composer require raceproof/runtime:^1.0.0-rc.1@RC
-composer require raceproof/laravel:^1.0.0-rc.1@RC --dev
+composer require raceproof/runtime:^1.0
+composer require raceproof/laravel:^1.0 --dev
 ```
 
 Do not rely on `raceproof/laravel` pulling the runtime in. `composer install

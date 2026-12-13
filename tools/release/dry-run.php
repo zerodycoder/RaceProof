@@ -11,7 +11,7 @@ require __DIR__.'/Release.php';
 $configuredVersion = getenv('RACEPROOF_RELEASE_DRY_RUN_VERSION');
 $version = Release::argument(1, is_string($configuredVersion) && $configuredVersion !== ''
     ? $configuredVersion
-    : '1.0.0-beta.1');
+    : Release::checkoutVersion($root));
 $output = $root.'/build/release/dry-run/'.$version;
 $repeat = $root.'/build/release/repeat/'.$version;
 $fixture = $root.'/build/release/install/'.$version;

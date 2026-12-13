@@ -1,9 +1,9 @@
 # Upgrading RaceProof
 
-Signed `v1.0.0-beta.1` through `v1.0.0-rc.1` packages are published on GitHub
-and Packagist; `v1.0.0-beta.1` is the first real upgrade baseline. Stable v1 is not published.
+RaceProof 1.0.0 is the first stable release. Signed packages from
+`v1.0.0-beta.1` on are published on GitHub and Packagist.
 
-## Toward 1.0
+## Before you upgrade
 
 - Application checkpoints belong to `raceproof/runtime` in production
   `require`; keep `raceproof/laravel` in `require-dev`.
@@ -13,22 +13,33 @@ and Packagist; `v1.0.0-beta.1` is the first real upgrade baseline. Stable v1 is 
 - Treat JSON and timeline `schema_version` independently from the Composer
   package version.
 - Review [the frozen public API](docs/maintainers/api-and-versioning.md), [versioning policy](docs/maintainers/api-and-versioning.md#versioning),
-  and [checkpoint guide](docs/checkpoints.md) before adopting a
-  pre-release.
+  and [checkpoint guide](docs/checkpoints.md) before upgrading.
 
 Every future release section must list required code/configuration changes,
 deprecated paths, and safe rollback constraints. "No migration required" must
 be stated explicitly when true.
 
+### From 1.0.0-rc.1 to 1.0.0
+
+No migration required: the code is unchanged. Update both packages together:
+
+```bash
+composer require raceproof/runtime:^1.0
+composer require raceproof/laravel:^1.0 --dev
+```
+
+- Deprecated paths: none.
+- Rollback: require both packages at `1.0.0-rc.1` again.
+
 ### From 1.0.0-beta.3 to 1.0
 
 RaceProof Studio, the remote worker transport, and the Redis coordinator are
-removed to keep the package small. These changes ship in the release candidate;
-update both packages together:
+removed to keep the package small. These changes ship in 1.0.0 (and in
+1.0.0-rc.1); update both packages together:
 
 ```bash
-composer require raceproof/runtime:^1.0.0-rc.1@RC
-composer require raceproof/laravel:^1.0.0-rc.1@RC --dev
+composer require raceproof/runtime:^1.0
+composer require raceproof/laravel:^1.0 --dev
 ```
 
 #### Studio
@@ -226,7 +237,7 @@ set `RACEPROOF_WORKER_TRANSPORT=local`, stop agents, clear configuration caches,
 and rerun Doctor. Coordinator data does not require migration; remote control
 state expires at its configured TTL.
 
-## Published beta upgrade rehearsal
+## Published upgrade rehearsal
 
 Maintainers can exercise the current upgrade control with:
 
@@ -235,18 +246,21 @@ composer release:upgrade-dry-run
 ```
 
 The command creates an isolated Laravel application without RaceProof path
-repositories, installs exact `v1.0.0-beta.1` packages from Packagist, records
-their immutable source/dist references, and runs a bounded Doctor/runtime/race
-smoke. It then builds `1.0.0-rc.1` candidate archives from the current source
-commit, upgrades both packages together through a Composer artifact repository,
-and repeats the same smoke.
+repositories, installs exact `v1.0.0-beta.1` packages (or
+`RACEPROOF_UPGRADE_BASELINE`) from Packagist, records their immutable
+source/dist references, and runs a bounded Doctor/runtime/race smoke. It then
+builds candidate archives from the current source commit, upgrades both packages
+together through a Composer artifact repository, and repeats the same smoke. The
+candidate version is `RACEPROOF_UPGRADE_CANDIDATE`, else
+`RACEPROOF_RELEASE_DRY_RUN_VERSION` (the release workflow sets it to the tag's
+version), else the version `prepare.php` wrote into `composer.json`.
 
 Bounded machine-readable output is written to
-`build/release/upgrade/1.0.0-rc.1/evidence.json`. Generated applications,
+`build/release/upgrade/<candidate>/evidence.json`. Generated applications,
 archives, locks, and evidence stay outside version control.
 
-This is a repeatable rehearsal of the control, not final stable-candidate
-evidence. The release PR must rerun it on the exact candidate commit and version,
-review the applicable migration and rollback notes, and only then update the
-[pre-release audit](docs/maintainers/release-audit.md). Repackaging one source tree as both
+This is a repeatable rehearsal of the control, not release evidence by itself.
+The release PR must rerun it on the exact candidate commit and version, review
+the applicable migration and rollback notes, and only then update the
+[release audit](docs/maintainers/release-audit.md). Repackaging one source tree as both
 the baseline and candidate remains prohibited.

@@ -98,7 +98,7 @@ final class ReleaseAuditTest extends TestCase
             'Package publication gate #2 is **verified**',
             ReleaseAudit::render($audit),
         );
-        self::assertStringContainsString('ships after the final audit and a release candidate', ReleaseAudit::render($audit));
+        self::assertStringContainsString('A stable tag needs a verified upgrade from a published release', ReleaseAudit::render($audit));
         self::assertSame([4], ReleaseAudit::machineEvidence($audit)['blocked_issues']);
     }
 
@@ -132,7 +132,7 @@ final class ReleaseAuditTest extends TestCase
         $root = dirname(__DIR__, 2);
         $report = ReleaseAudit::render(ReleaseAudit::load($root.'/tools/audit/release-audit.json'));
 
-        self::assertStringContainsString('not stable-release approval', $report);
+        self::assertStringContainsString('does not approve a release by itself', $report);
         self::assertStringContainsString('published `v1.0.0-beta.3` to the published `v1.0.0-rc.1` from Packagist', $report);
         self::assertStringContainsString('issues/2', $report);
         self::assertStringContainsString('issues/4', $report);

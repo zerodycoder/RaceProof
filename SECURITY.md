@@ -2,21 +2,19 @@
 
 ## Supported versions
 
-RaceProof is pre-release software. Signed `v1.0.0-beta.1` through
-`v1.0.0-rc.1` source/runtime tags and Packagist packages are public, but no prerelease is a separately maintained
-stable support line. Before v1, fixes target the latest commit on `main` on a
-best-effort basis with no response-time SLA.
+The latest minor line gets security fixes on a best-effort basis with no
+response-time SLA. When a new minor line ships, the previous one stops getting
+fixes on that day unless the release notes give it a later end-of-support date;
+this table then lists that line with its date.
 
 | Line | Security fixes |
 | --- | --- |
+| `1.0.x` | Supported |
 | Latest commit on `main` | Supported |
-| `v1.0.0-beta.1` to `v1.0.0-rc.1` | Published prereleases; not maintained as a separate line |
-| Older commits and prereleases | Unsupported |
-| Stable v1 | Not published |
+| `v1.0.0-beta.1` to `v1.0.0-rc.1` | Unsupported prereleases; upgrade to 1.0 |
+| Older commits | Unsupported |
 
-After a stable release, this table and the release notes will name every
-supported line and end-of-support date. No hypothetical version is treated as
-supported.
+No hypothetical version is treated as supported.
 
 ## Reporting a vulnerability
 

@@ -17,6 +17,25 @@ final class UpgradeRehearsal
         'raceproof/laravel',
     ];
 
+    /**
+     * The candidate version: RACEPROOF_UPGRADE_CANDIDATE, else the version the
+     * release workflow is publishing (RACEPROOF_RELEASE_DRY_RUN_VERSION), else the
+     * checkout's version from composer.json.
+     */
+    public static function candidateVersion(
+        string|false $configuredCandidate,
+        string|false $releaseVersion,
+        string $checkoutVersion,
+    ): string {
+        foreach ([$configuredCandidate, $releaseVersion] as $version) {
+            if (is_string($version) && $version !== '') {
+                return $version;
+            }
+        }
+
+        return $checkoutVersion;
+    }
+
     public static function assertVersionProgression(string $baseline, string $candidate): void
     {
         Release::version($baseline);

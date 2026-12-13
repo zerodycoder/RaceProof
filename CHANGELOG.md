@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.0.0] - 2026-12-13
+
+First stable release. The package code is unchanged since 1.0.0-rc.1.
+
 - The release audit records the verified upgrade from the published
   1.0.0-beta.3 packages to the published 1.0.0-rc.1 packages, so the stable
   release gate no longer blocks 1.0.
