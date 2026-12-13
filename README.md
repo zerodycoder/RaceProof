@@ -22,7 +22,7 @@ every time and the fix stays under test.
 ## Install
 
 ```bash
-composer require raceproof/laravel:^1.0.0-rc.1@RC --dev
+composer require raceproof/laravel:^1.0 --dev
 php artisan raceproof:install
 ```
 
@@ -92,7 +92,7 @@ $result = race()
 Every worker stops at `checkout-read` until all of them are there, then they go
 on together, so all of them act on the same stock. `race_point()` comes from the
 small `raceproof/runtime` package, which your application requires as a normal
-dependency (`composer require raceproof/runtime:^1.0.0-rc.1@RC`). Outside a
+dependency (`composer require raceproof/runtime:^1.0`). Outside a
 race it returns at once and does nothing. See [checkpoints](docs/checkpoints.md).
 
 ## When it fails
@@ -172,7 +172,7 @@ explicitly. See [safety](docs/safety.md).
 [Safety](docs/safety.md) ·
 [Upgrading](UPGRADING.md)
 
-The latest release is `1.0.0-rc.1`, the release candidate for 1.0; see the
+The latest release is `1.0.0`; see the [changelog](CHANGELOG.md) and the
 [roadmap](ROADMAP.md).
 
 ## Contributing

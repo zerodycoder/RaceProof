@@ -1,7 +1,7 @@
 # Upgrading RaceProof
 
-Signed `v1.0.0-beta.1` through `v1.0.0-rc.1` packages are published on GitHub
-and Packagist; `v1.0.0-beta.1` is the first real upgrade baseline. Stable v1 is not published.
+RaceProof 1.0.0 is the first stable release. Signed packages from
+`v1.0.0-beta.1` on are published on GitHub and Packagist.
 
 ## Toward 1.0
 
@@ -13,22 +13,33 @@ and Packagist; `v1.0.0-beta.1` is the first real upgrade baseline. Stable v1 is 
 - Treat JSON and timeline `schema_version` independently from the Composer
   package version.
 - Review [the frozen public API](docs/maintainers/api-and-versioning.md), [versioning policy](docs/maintainers/api-and-versioning.md#versioning),
-  and [checkpoint guide](docs/checkpoints.md) before adopting a
-  pre-release.
+  and [checkpoint guide](docs/checkpoints.md) before upgrading.
 
 Every future release section must list required code/configuration changes,
 deprecated paths, and safe rollback constraints. "No migration required" must
 be stated explicitly when true.
 
+### From 1.0.0-rc.1 to 1.0.0
+
+No migration required: the code is unchanged. Update both packages together:
+
+```bash
+composer require raceproof/runtime:^1.0
+composer require raceproof/laravel:^1.0 --dev
+```
+
+- Deprecated paths: none.
+- Rollback: require both packages at `1.0.0-rc.1` again.
+
 ### From 1.0.0-beta.3 to 1.0
 
 RaceProof Studio, the remote worker transport, and the Redis coordinator are
-removed to keep the package small. These changes ship in the release candidate;
-update both packages together:
+removed to keep the package small. These changes ship in 1.0.0 (and in
+1.0.0-rc.1); update both packages together:
 
 ```bash
-composer require raceproof/runtime:^1.0.0-rc.1@RC
-composer require raceproof/laravel:^1.0.0-rc.1@RC --dev
+composer require raceproof/runtime:^1.0
+composer require raceproof/laravel:^1.0 --dev
 ```
 
 #### Studio

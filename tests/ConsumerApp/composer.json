@@ -11,7 +11,7 @@
             "options": {
                 "symlink": true,
                 "versions": {
-                    "raceproof/runtime": "1.0.0-rc.1"
+                    "raceproof/runtime": "1.0.0"
                 }
             }
         },
@@ -21,7 +21,7 @@
             "options": {
                 "symlink": true,
                 "versions": {
-                    "raceproof/laravel": "1.0.0-rc.1"
+                    "raceproof/laravel": "1.0.0"
                 }
             }
         }
@@ -30,13 +30,13 @@
         "php": "^8.2",
         "laravel/framework": "^12.0",
         "laravel/sanctum": "^4.3",
-        "raceproof/runtime": "^1.0.0-rc.1@RC"
+        "raceproof/runtime": "^1.0"
     },
     "require-dev": {
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.6",
         "phpunit/phpunit": "^11.5",
-        "raceproof/laravel": "^1.0.0-rc.1@RC"
+        "raceproof/laravel": "^1.0"
     },
     "autoload": {
         "psr-4": {

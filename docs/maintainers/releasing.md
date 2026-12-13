@@ -1,6 +1,6 @@
 # Releasing
 
-Signed prereleases are on Packagist; no stable tag may be created until the
+Signed releases are on Packagist. A stable tag is created only when the
 release audit allows it. The release workflow stops on a missing secret, an
 unsigned tag, a commit outside `main`, missing CI, version drift or missing
 Packagist metadata.

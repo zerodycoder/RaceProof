@@ -5,11 +5,11 @@ normal application traffic they return immediately; a validated RaceProof
 worker activates them only for a controlled concurrency test.
 
 The package contains no Laravel integration, process runner, command,
-coordinator, or network behavior. Signed prerelease `v1.0.0-rc.1` is available
-from [Packagist](https://packagist.org/packages/raceproof/runtime).
+coordinator, or network behavior. Signed `v1.0.0` is available from
+[Packagist](https://packagist.org/packages/raceproof/runtime).
 
 ```bash
-composer require raceproof/runtime:^1.0.0-rc.1@RC
+composer require raceproof/runtime:^1.0
 ```
 
 ```php
