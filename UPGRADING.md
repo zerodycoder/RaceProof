@@ -19,6 +19,34 @@ Every future release section must list required code/configuration changes,
 deprecated paths, and safe rollback constraints. "No migration required" must
 be stated explicitly when true.
 
+### From 1.0.0 to 1.0.1
+
+No code or configuration change is required. Update both packages together:
+
+```bash
+composer require raceproof/runtime:^1.0
+composer require raceproof/laravel:^1.0 --dev
+```
+
+1.0.1 fixes race tests that passed without racing, so a test that passed on
+1.0.0 may now fail. That failure is real: the race did not run as written.
+
+- `assertAllFinished()` fails when a worker crashed, exited early, was stopped
+  at the run timeout, or broke the queue race rules. The failure names the
+  participant and its error.
+- `run()` throws `RaceExecutionFailed` when every worker finished but a
+  checkpoint registered with `releaseWhenAllReach()` was not reached by all of
+  them. Check that the application still calls `race_point()` with that name
+  and that every participant gets that far; the statuses in the message show
+  where they stopped. The run's artifacts are kept.
+- The JUnit report adds a `RaceProof.Run` testcase with an error for each such
+  checkpoint, so CI that counts testcases sees one more per checkpoint.
+- A response body that is not valid UTF-8 is stored with U+FFFD in place of the
+  invalid bytes instead of making the participant a worker failure.
+- Deprecated paths: none.
+- Rollback: require both packages at `1.0.0` again. The tests that 1.0.1 fails
+  will pass again without racing, so treat a rollback as temporary.
+
 ### From 1.0.0-rc.1 to 1.0.0
 
 No migration required: the code is unchanged. Update both packages together:
