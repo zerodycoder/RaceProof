@@ -26,6 +26,14 @@ final class QueuedKernelRunnerTest extends TestCase
         self::assertSame(['204' => 3], $evidence['checkpointed']['statuses'], $context);
         self::assertSame(['204' => 2], $evidence['retried']['statuses'], $context);
         self::assertSame([], $evidence['exhausted']['statuses'], $context);
+        self::assertSame([
+            'message' => 'Checkpoint [never-reached] was reached by 0/3 participants, so it was never released. '
+                .'Check that race_point() still runs with that name, and that every participant gets that far: '
+                .'the statuses below show where they stopped.',
+            'statuses' => ['204' => 3],
+            'artifacts_kept' => true,
+            'remaining_jobs' => 0,
+        ], $evidence['unreleased'], $context);
 
         foreach ($evidence['checkpointed']['participants'] as $participant) {
             self::assertSame('queue', $participant['execution'], $context);

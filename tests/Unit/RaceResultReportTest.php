@@ -36,7 +36,7 @@ final class RaceResultReportTest extends TestCase
 
         $report = $result->failureReport();
 
-        self::assertStringContainsString('Participants: 2/2 finished; 1 failed', $report);
+        self::assertStringContainsString('Participants: 1/2 finished; 1 failed', $report);
         self::assertStringContainsString('Coordination: ready 2/2; after-read 1/2 released.', $report);
         self::assertStringContainsString('Failure p2: Worker exited with exit code 5.', $report);
         self::assertStringContainsString('Timeline: 5 event(s); 1 warning(s); ms from the start of the run:', $report);
@@ -136,7 +136,7 @@ final class RaceResultReportTest extends TestCase
             $result->assertAllFinished();
             self::fail('Expected an assertion failure.');
         } catch (RaceAssertionFailed $exception) {
-            self::assertStringContainsString('Expected 2 participant results, received 0.', $exception->getMessage());
+            self::assertStringContainsString('Expected all 2 participants to finish; received 0 participant result(s).', $exception->getMessage());
             self::assertStringContainsString('RaceProof run '.$runId, $exception->getMessage());
             self::assertStringContainsString('Artifacts: /tmp/raceproof/'.$runId, $exception->getMessage());
         }

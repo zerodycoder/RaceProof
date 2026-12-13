@@ -184,7 +184,7 @@ final class FileCoordinatorStore implements CoordinatorStore
     {
         $this->atomicWrite(
             $this->participantPath($result->runId, $result->participantId, 'result.json'),
-            $this->encode($result),
+            $this->encode($result, substituteInvalidUtf8: true),
         );
         $outcome = $result->workerError !== null
             ? 'worker_error'
@@ -377,10 +377,20 @@ final class FileCoordinatorStore implements CoordinatorStore
         }
     }
 
-    private function encode(JsonSerializable $value): string
+    /**
+     * Results substitute invalid UTF-8, so a binary or non-UTF-8 response body
+     * does not turn a finished participant into a worker failure. Plans stay
+     * strict: substituting there would send workers different input than the
+     * test specified.
+     */
+    private function encode(JsonSerializable $value, bool $substituteInvalidUtf8 = false): string
     {
         try {
-            return json_encode($value, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+            return json_encode(
+                $value,
+                JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
+                    | ($substituteInvalidUtf8 ? JSON_INVALID_UTF8_SUBSTITUTE : 0),
+            );
         } catch (JsonException $exception) {
             throw new RaceProofException('Unable to encode RaceProof data.', 0, $exception);
         }

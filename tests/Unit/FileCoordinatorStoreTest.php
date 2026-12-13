@@ -233,6 +233,29 @@ final class FileCoordinatorStoreTest extends TestCase
         ));
     }
 
+    public function test_results_substitute_invalid_utf8_but_plans_refuse_it(): void
+    {
+        $store = new FileCoordinatorStore($this->basePath);
+        $plan = new RacePlan(RunId::generate(), 2, new RequestSpec('POST', '/checkout'));
+        $store->createRun($plan);
+        $store->storeResult(new ParticipantResult($plan->runId, 'p1', 200, 1, 2, body: "\x89PNG\xff"));
+
+        self::assertSame("\u{FFFD}PNG\u{FFFD}", $store->results($plan->runId)[0]->body);
+
+        // Substituting here would send workers other input than the test gave.
+        foreach ([
+            'payload' => new RequestSpec('POST', '/checkout', payload: ['name' => "caf\xe9"]),
+            'header' => new RequestSpec('POST', '/checkout', headers: ['X-Input' => "\xff"]),
+        ] as $case => $request) {
+            try {
+                $store->createRun(new RacePlan(RunId::generate(), 2, $request));
+                self::fail("A plan with an invalid UTF-8 {$case} was written.");
+            } catch (RaceProofException $exception) {
+                self::assertSame('Unable to encode RaceProof data.', $exception->getMessage(), $case);
+            }
+        }
+    }
+
     public function test_missing_malformed_and_cross_run_evidence_fails_closed(): void
     {
         $store = new FileCoordinatorStore($this->basePath);

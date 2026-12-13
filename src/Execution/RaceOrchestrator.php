@@ -94,7 +94,17 @@ final readonly class RaceOrchestrator implements RaceRunner
             $this->settleAll($processes, $timedOut);
             $this->recordProcessExits($plan, $processes, $timedOut ? 'run_timeout' : 'completed');
             $results = $this->collectResults($plan, $processes, $timedOut);
+            $unreleased = $timedOut ? [] : $this->unreleasedCheckpoints($plan, $released);
+
+            foreach ($unreleased as [$checkpoint, $reached]) {
+                $this->store->recordEvent(TimelineEvent::make($plan->runId, 'checkpoint.unreleased', checkpoint: $checkpoint, data: [
+                    'reached' => $reached,
+                    'expected' => $plan->participants,
+                ]));
+            }
+
             $clean = ! $timedOut
+                && $unreleased === []
                 && count($results) === $plan->participants
                 && array_filter(
                     $results,
@@ -131,7 +141,13 @@ final readonly class RaceOrchestrator implements RaceRunner
                 $this->store->cleanup($plan->runId);
             }
 
+            if ($unreleased !== []) {
+                throw new RaceExecutionFailed($this->unreleasedMessage($plan, $unreleased), $result);
+            }
+
             return $result;
+        } catch (RaceExecutionFailed $exception) {
+            throw $exception;
         } catch (Throwable $exception) {
             return $this->failedRun($plan, $processes, $timedOut, $exception);
         }
@@ -241,6 +257,50 @@ final readonly class RaceOrchestrator implements RaceRunner
 
             $this->clock->sleepMilliseconds($plan->pollIntervalMs);
         }
+    }
+
+    /**
+     * A checkpoint that not every participant reached was never released, so
+     * the participants never waited for each other there. That happens when
+     * race_point() was removed or moved off the path the race takes, and the
+     * run then proves nothing about the race it was written for.
+     *
+     * Pairs, not a keyed array: PHP turns a name such as "123" into an int key.
+     *
+     * @param  array<string, true>  $released
+     * @return list<array{string, int}> checkpoint name and reached count
+     */
+    private function unreleasedCheckpoints(RacePlan $plan, array $released): array
+    {
+        $unreleased = [];
+
+        foreach ($plan->checkpoints as $checkpoint) {
+            if (isset($released[$checkpoint])) {
+                continue;
+            }
+
+            $reached = $this->store->checkpointCount($plan->runId, $checkpoint);
+
+            if ($reached < $plan->participants) {
+                $unreleased[] = [$checkpoint, $reached];
+            }
+        }
+
+        return $unreleased;
+    }
+
+    /** @param list<array{string, int}> $unreleased */
+    private function unreleasedMessage(RacePlan $plan, array $unreleased): string
+    {
+        $sentences = [];
+
+        foreach ($unreleased as [$checkpoint, $reached]) {
+            $sentences[] = "Checkpoint [{$checkpoint}] was reached by {$reached}/{$plan->participants} participants, so it was never released.";
+        }
+
+        return implode(' ', $sentences)
+            .' Check that race_point() still runs with that name, and that every participant gets that far:'
+            .' the statuses below show where they stopped.';
     }
 
     /** @param array<string, WorkerProcess> $processes */

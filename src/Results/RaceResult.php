@@ -45,6 +45,16 @@ final readonly class RaceResult implements JsonSerializable
         return array_values(array_filter($this->participants, fn (ParticipantResult $result): bool => ! $result->successful()));
     }
 
+    /**
+     * Participants without a worker error: see assertAllFinished().
+     *
+     * @return list<ParticipantResult>
+     */
+    private function finished(): array
+    {
+        return array_values(array_filter($this->participants, fn (ParticipantResult $result): bool => $result->workerError === null));
+    }
+
     /** @return array<int, int> */
     public function statuses(): array
     {
@@ -102,7 +112,7 @@ final readonly class RaceResult implements JsonSerializable
             "RaceProof run {$this->runId}",
             sprintf(
                 'Participants: %d/%d finished; %d failed; timed out: %s.',
-                count($this->participants),
+                count($this->finished()),
                 $this->expectedParticipants,
                 count($failed),
                 $this->timedOut ? 'yes' : 'no',
@@ -162,11 +172,30 @@ final readonly class RaceResult implements JsonSerializable
         return $reporter->report($this);
     }
 
+    /**
+     * Every participant returned a result without a worker error. A worker
+     * that crashed, exited early or was stopped at the run timeout only has the
+     * failure result the parent recorded for it; a worker error also marks a
+     * queue participant that broke the race rules, such as a job that released
+     * itself. None of them finished the race. A response with any status, or an
+     * application exception, is a finished participant.
+     */
     public function assertAllFinished(): self
     {
+        $received = count($this->participants);
+        $problems = $received === $this->expectedParticipants
+            ? []
+            : ["received {$received} participant result(s)"];
+
+        foreach ($this->participants as $result) {
+            if ($result->workerError !== null) {
+                $problems[] = "{$result->participantId} did not finish: ".$this->compactDiagnostic($result->workerError);
+            }
+        }
+
         $this->assert(
-            count($this->participants) === $this->expectedParticipants,
-            "Expected {$this->expectedParticipants} participant results, received ".count($this->participants).'.',
+            $problems === [],
+            rtrim("Expected all {$this->expectedParticipants} participants to finish; ".implode('; ', $problems), '.').'.',
         );
 
         return $this;
@@ -367,6 +396,7 @@ final readonly class RaceResult implements JsonSerializable
             'barrier.start_released' => "start {$at}",
             'checkpoint.released' => "{$event->checkpoint} released {$at}",
             'checkpoint.reached' => "reached {$event->checkpoint} {$at}",
+            'checkpoint.unreleased' => "{$event->checkpoint} never released {$at}",
             'participant.ready' => "ready {$at}",
             'participant.bootstrap_failed' => "bootstrap failed {$at}",
             'participant.early_exit' => "exited early {$at}",

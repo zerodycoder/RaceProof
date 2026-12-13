@@ -11,6 +11,34 @@ Route::post('/checkpoint', function () {
     return response()->json(['released' => true]);
 });
 
+Route::post('/crash', function () {
+    if (request()->header('X-Crash') === 'yes') {
+        exit(3);
+    }
+
+    return response()->json(['crashed' => false]);
+});
+
+Route::post('/body', function () {
+    return match (request()->header('X-Body')) {
+        // One ASCII byte, then two-byte characters: a 16384-byte cut lands
+        // in the middle of a character.
+        'persian' => response('a'.str_repeat('سلام دنیا ', 2_000), 200, ['Content-Type' => 'text/plain; charset=UTF-8']),
+        'binary' => response("\x89PNG\r\n\x1a\n\xff\xfe\x00\x80", 200, ['Content-Type' => 'image/png']),
+        default => response('plain'),
+    };
+});
+
+Route::post('/optional-checkpoint', function () {
+    match (request()->header('X-Checkpoint')) {
+        'yes' => race_point('inside-request'),
+        'briefly' => race_point('inside-request', 500),
+        default => null,
+    };
+
+    return response()->json(['checkpoint' => request()->header('X-Checkpoint')]);
+});
+
 Route::post('/bootstrap', function () {
     return response()->json([
         'environment' => getenv('RACEPROOF_BOOTSTRAP_ENV'),

@@ -83,6 +83,13 @@ exactly, and the runtime package must be installed in the application that
 calls `race_point()`. A run that waits at a checkpoint until it times out shows
 the checkpoint as `blocked` in the failure report.
 
+If every worker finished but not all of them reached a registered checkpoint,
+`run()` throws `RaceExecutionFailed` with `Checkpoint [...] was reached by N/M
+participants, so it was never released.` Either `race_point()` no longer runs
+on that path, or the participants left the route before it: the statuses in
+the report show where they stopped. When only some of them leave early, the
+ones at the checkpoint wait there until the run times out.
+
 ## Workers do not see the same data
 
 If the test sees rows and the workers do not, an open transaction or a

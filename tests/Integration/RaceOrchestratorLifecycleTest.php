@@ -150,6 +150,122 @@ final class RaceOrchestratorLifecycleTest extends TestCase
         self::assertSame([], $store->releasedCheckpoints);
     }
 
+    public function test_a_checkpoint_not_every_participant_reached_fails_the_run_and_keeps_its_evidence(): void
+    {
+        $plan = $this->plan(checkpoints: ['after-read', 'after-write']);
+        $store = new LifecycleCoordinatorStore;
+        $store->ready = 2;
+        $store->checkpointReached = 1;
+        $store->storedResults = [
+            $this->participant($plan, 'p1', 200),
+            $this->participant($plan, 'p2', 200),
+        ];
+        $processes = [
+            'p1' => new LifecycleWorkerProcess(running: false),
+            'p2' => new LifecycleWorkerProcess(running: false),
+        ];
+
+        try {
+            $this->orchestrator($store, new LifecycleProcessFactory($processes), new LifecycleClock([0]))
+                ->run($plan);
+            self::fail('A run with an unreleased checkpoint passed.');
+        } catch (RaceExecutionFailed $exception) {
+            self::assertStringStartsWith(
+                'Checkpoint [after-read] was reached by 1/2 participants, so it was never released. '
+                .'Checkpoint [after-write] was reached by 1/2 participants, so it was never released. '
+                .'Check that race_point() still runs with that name, and that every participant gets that far: '
+                .'the statuses below show where they stopped.'."\n\n"
+                ."RaceProof run {$plan->runId}",
+                $exception->getMessage(),
+            );
+            self::assertStringContainsString('after-read never released', $exception->getMessage());
+            self::assertNull($exception->getPrevious());
+            self::assertSame('/raceproof-artifacts/'.$plan->runId, $exception->result->artifactPath);
+            self::assertSame([200 => 2], $exception->result->statuses());
+            self::assertSame([
+                'participant.spawned',
+                'participant.spawned',
+                'participant.exited',
+                'participant.exited',
+                'checkpoint.unreleased',
+                'checkpoint.unreleased',
+                'run.completed',
+            ], $this->eventTypes($exception->result->timeline));
+            self::assertSame(
+                [
+                    ['after-read', ['reached' => 1, 'expected' => 2]],
+                    ['after-write', ['reached' => 1, 'expected' => 2]],
+                ],
+                array_map(
+                    static fn (TimelineEvent $event): array => [$event->checkpoint, $event->data],
+                    $exception->result->timeline?->ofType('checkpoint.unreleased') ?? [],
+                ),
+            );
+        }
+
+        self::assertSame([], $store->releasedCheckpoints);
+        self::assertSame([], $store->cleanedRuns);
+        self::assertSame(1, $processes['p1']->waitCalls);
+        self::assertSame(1, $processes['p2']->waitCalls);
+    }
+
+    public function test_a_numeric_checkpoint_name_is_reported_unreleased_as_a_string(): void
+    {
+        $plan = $this->plan(checkpoints: ['123']);
+        $store = new LifecycleCoordinatorStore;
+        $store->ready = 2;
+        $store->storedResults = [
+            $this->participant($plan, 'p1', 200),
+            $this->participant($plan, 'p2', 200),
+        ];
+        $processes = [
+            'p1' => new LifecycleWorkerProcess(running: false),
+            'p2' => new LifecycleWorkerProcess(running: false),
+        ];
+
+        try {
+            $this->orchestrator($store, new LifecycleProcessFactory($processes), new LifecycleClock([0]))
+                ->run($plan);
+            self::fail('A run with an unreleased checkpoint passed.');
+        } catch (RaceExecutionFailed $exception) {
+            self::assertStringStartsWith(
+                'Checkpoint [123] was reached by 0/2 participants, so it was never released.',
+                $exception->getMessage(),
+            );
+            self::assertNull($exception->getPrevious());
+            self::assertSame(
+                ['123'],
+                array_map(
+                    static fn (TimelineEvent $event): ?string => $event->checkpoint,
+                    $exception->result->timeline?->ofType('checkpoint.unreleased') ?? [],
+                ),
+            );
+        }
+    }
+
+    public function test_a_checkpoint_every_participant_reached_after_the_last_poll_is_not_reported_unreleased(): void
+    {
+        $plan = $this->plan(checkpoints: ['after-read']);
+        $store = new LifecycleCoordinatorStore;
+        $store->ready = 2;
+        $store->checkpointCounts = [1, 2];
+        $store->storedResults = [
+            $this->participant($plan, 'p1', 200),
+            $this->participant($plan, 'p2', 200),
+        ];
+        $processes = [
+            'p1' => new LifecycleWorkerProcess(running: false),
+            'p2' => new LifecycleWorkerProcess(running: false),
+        ];
+
+        $result = $this->orchestrator($store, new LifecycleProcessFactory($processes), new LifecycleClock([0]))
+            ->run($plan);
+
+        self::assertSame([], $store->releasedCheckpoints);
+        self::assertSame([], $store->checkpointCounts);
+        self::assertNotContains('checkpoint.unreleased', $this->eventTypes($result->timeline));
+    }
+
     public function test_early_exit_is_bounded_and_all_other_workers_are_stopped_and_waited(): void
     {
         $plan = $this->plan();
@@ -495,6 +611,13 @@ final class LifecycleCoordinatorStore implements CoordinatorStore
 
     public int $checkpointReached = 0;
 
+    /**
+     * Counts returned one per call, before falling back to $checkpointReached.
+     *
+     * @var list<int>
+     */
+    public array $checkpointCounts = [];
+
     /** @var list<ParticipantResult> */
     public array $storedResults = [];
 
@@ -554,6 +677,10 @@ final class LifecycleCoordinatorStore implements CoordinatorStore
 
     public function checkpointCount(string $runId, string $checkpoint): int
     {
+        if ($this->checkpointCounts !== []) {
+            return array_shift($this->checkpointCounts);
+        }
+
         return $this->checkpointReached;
     }
 

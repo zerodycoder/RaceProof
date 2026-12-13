@@ -38,8 +38,9 @@ A run directory holds `plan.json`, `start.release`, `timeline.jsonl`,
   and renamed into place. Directories are `0700`.
 - Workers only read JSON. Closures and PHP serialization never cross the process
   boundary.
-- A run is deleted when it did not time out, every result is present, none has a
-  worker error or exception, and the timeline has no warnings (unless
+- A run is deleted when it did not time out, every registered checkpoint was
+  released, every result is present, none has a worker error or exception, and
+  the timeline has no warnings (unless
   `runner.cleanup_successful_runs` is false). Every other run is kept.
 
 ## Plans
@@ -83,7 +84,9 @@ exception that escapes the executor is captured with its class and redacted
 message. Early exit, spawn timeout, run timeout and exit without a result have
 their own messages, with the exit code and capped, redacted output when
 available. Parent-side failures throw `RaceExecutionFailed` with a partial
-`RaceResult`.
+`RaceResult`. So does a run whose workers all stopped while a registered
+checkpoint had not been reached by every participant: it never released, so
+the run did not race.
 
 ## Timeline
 

@@ -31,8 +31,9 @@ because the workers have to send them. Failed runs keep this file. Use
 throwaway, low-privilege tokens and sessions in race tests, and delete kept runs
 with `php artisan raceproof:clean` when you are done.
 
-From responses, RaceProof keeps the body up to `capture.response_body_bytes` and
-only the headers listed in `capture.headers`; the headers in
+From responses, RaceProof keeps the body up to `capture.response_body_bytes`
+(cut on a UTF-8 character boundary; bytes that are not valid UTF-8 are stored
+as U+FFFD) and only the headers listed in `capture.headers`; the headers in
 `capture.redact_headers` (`authorization`, `cookie`, `set-cookie`) are redacted
 even if you list them. Exception messages and worker output are cleaned of
 bearer tokens, authorization and cookie headers, and values under the keys in

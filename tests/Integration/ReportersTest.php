@@ -199,8 +199,22 @@ final class ReportersTest extends TestCase
             $report->participants,
         ));
         self::assertSame('ready 2/1; after-read 1/1 released', $report->coordinationSummary);
+        $unreleased = $factory->make(new RaceResult(
+            runId: $runId,
+            expectedParticipants: 1,
+            participants: [new ParticipantResult($runId, 'p1', 200, 1, 2)],
+            timeline: new RaceTimeline($runId, [
+                TimelineEvent::make($runId, 'checkpoint.unreleased', checkpoint: 'after-read', data: [
+                    'reached' => 0,
+                    'expected' => 1,
+                ], occurredAtNs: 1),
+            ]),
+        ));
+
         self::assertSame('passed', $passed->outcome);
         self::assertSame('failed', $singleFailure->outcome);
+        self::assertSame('failed', $unreleased->outcome);
+        self::assertSame('ready 0/1; after-read 0/1 blocked', $unreleased->coordinationSummary);
         self::assertSame(1, $singleFailure->failedParticipants);
         self::assertNull($passed->coordinationSummary);
         self::assertSame(0, $passed->timelineEventCount);
@@ -323,6 +337,39 @@ final class ReportersTest extends TestCase
         self::assertStringNotContainsString('exception-secret', $xml);
         self::assertStringNotContainsString("\x01", $xml);
         self::assertStringContainsString('&lt;unsafe&gt;', $xml);
+    }
+
+    public function test_junit_reports_an_unreleased_checkpoint_as_a_run_error_even_when_every_participant_passed(): void
+    {
+        $runId = str_repeat('c', 32);
+        $xml = (new RaceResult(
+            runId: $runId,
+            expectedParticipants: 2,
+            participants: [
+                new ParticipantResult($runId, 'p1', 200, 1, 2),
+                new ParticipantResult($runId, 'p2', 200, 1, 2),
+            ],
+            timeline: new RaceTimeline($runId, [
+                TimelineEvent::make($runId, 'checkpoint.unreleased', checkpoint: '123', data: [
+                    'reached' => 0,
+                    'expected' => 2,
+                ], occurredAtNs: 1),
+            ]),
+        ))->report($this->app->make(JUnitReporter::class));
+        $document = new DOMDocument;
+        self::assertTrue($document->loadXML($xml));
+        $xpath = new DOMXPath($document);
+        $suite = $xpath->query('/testsuites/testsuite')->item(0);
+
+        self::assertNotNull($suite);
+        self::assertSame('3', $suite->attributes?->getNamedItem('tests')?->nodeValue);
+        self::assertSame('0', $suite->attributes?->getNamedItem('failures')?->nodeValue);
+        self::assertSame('1', $suite->attributes?->getNamedItem('errors')?->nodeValue);
+        self::assertSame('failed', $xpath->evaluate('string(//property[@name="raceproof.outcome"]/@value)'));
+        self::assertSame(
+            'Checkpoint [123] was reached by 0/2 participants, so it was never released.',
+            $xpath->evaluate('string(//testcase[@classname="RaceProof.Run"][@name="checkpoint 123"]/error[@type="checkpoint_unreleased"]/@message)'),
+        );
     }
 
     public function test_queue_attempt_metadata_is_projected_without_raw_job_payloads_or_secrets(): void

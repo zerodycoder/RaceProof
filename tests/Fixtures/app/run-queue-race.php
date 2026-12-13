@@ -7,6 +7,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RaceProof\Laravel\Contracts\CoordinatorStore;
+use RaceProof\Laravel\Exceptions\RaceExecutionFailed;
 use RaceProof\Laravel\Tests\Fixtures\Jobs\CheckpointedQueueJob;
 use RaceProof\Laravel\Tests\Fixtures\Jobs\ExhaustedQueueJob;
 use RaceProof\Laravel\Tests\Fixtures\Jobs\RetryOnceQueueJob;
@@ -119,14 +120,41 @@ foreach (['checkpointed' => $checkpointed, 'retried' => $retried] as $name => $r
     }
 }
 
+$rows = [
+    'checkpointed' => DB::table('queue_results')->where('kind', 'checkpoint')->count(),
+    'retried' => DB::table('queue_results')->where('kind', 'retried')->count(),
+    'remaining_jobs' => DB::connection('queue_sqlite')->table('jobs')->count(),
+];
+
+// The jobs reach inside-queue-job but never a second registered checkpoint,
+// so the run must fail instead of passing without that rendezvous.
+$unreleased = null;
+
+try {
+    race()
+        ->participants(3)
+        ->queue(
+            static fn (string $participantId): CheckpointedQueueJob => new CheckpointedQueueJob($participantId),
+            'raceproof_database',
+        )
+        ->releaseWhenAllReach('inside-queue-job')
+        ->releaseWhenAllReach('never-reached')
+        ->run();
+} catch (RaceExecutionFailed $exception) {
+    $unreleased = [
+        'message' => strtok($exception->getMessage(), "\n"),
+        'statuses' => $exception->result->statuses(),
+        'artifacts_kept' => $exception->result->artifactPath !== null && is_dir($exception->result->artifactPath),
+        'remaining_jobs' => DB::connection('queue_sqlite')->table('jobs')->count(),
+    ];
+    app(CoordinatorStore::class)->cleanup($exception->result->runId);
+}
+
 echo json_encode([
     'timelines' => $timelines,
     'checkpointed' => $checkpointed,
     'retried' => $retried,
     'exhausted' => $exhausted,
-    'rows' => [
-        'checkpointed' => DB::table('queue_results')->where('kind', 'checkpoint')->count(),
-        'retried' => DB::table('queue_results')->where('kind', 'retried')->count(),
-        'remaining_jobs' => DB::connection('queue_sqlite')->table('jobs')->count(),
-    ],
+    'rows' => $rows,
+    'unreleased' => $unreleased,
 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES).PHP_EOL;

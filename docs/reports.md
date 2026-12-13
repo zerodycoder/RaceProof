@@ -43,12 +43,14 @@ Each run writes to its own directory, `<raceproof.coordinator.path>/<run-id>`
 - `timeline.jsonl`: every event of the run;
 - `participants/p1.result.json` and so on: each participant's result.
 
-RaceProof deletes the directory when the run did not time out and every
-participant returned a result without a worker error or exception. That means a
+RaceProof deletes the directory when the run did not time out, every
+registered checkpoint was released, and every participant returned a result
+without a worker error or exception. That means a
 run with fine responses is deleted even when your invariant fails. Other runs
 are kept, and the failure report prints their path. To keep every run, set
 `'cleanup_successful_runs' => false` under `runner` in `config/raceproof.php`.
-`php artisan raceproof:clean` deletes all kept runs. These files can hold
+`php artisan raceproof:clean` deletes all kept runs, including one that is
+still running, so don't run it while race tests run. These files can hold
 credentials; see [safety](safety.md#what-raceproof-writes-to-disk).
 
 ## Timeline
@@ -75,14 +77,16 @@ values. The types are `run.created`, `run.spawn_timed_out`, `run.timed_out`,
 `participant.bootstrap_started`, `participant.bootstrap_completed`,
 `participant.bootstrap_failed`, `participant.ready`, `participant.finished`,
 `participant.early_exit`, `participant.exited`, `barrier.start_released`,
-`checkpoint.reached` and `checkpoint.released`. Queue races add
+`checkpoint.reached`, `checkpoint.released` and `checkpoint.unreleased`
+(`data.reached` of `data.expected` participants reached it). Queue races add
 `queue.job_reserved`, `queue.participant_started`, `queue.attempt_started`,
 `queue.attempt_failed`, `queue.attempt_completed`, `queue.participant_completed`
 and `queue.reservation_timed_out`.
 
 In PHP, `$result->timeline` holds the parsed events: `events`, `warnings`, and
 `ofType('checkpoint.reached')` to filter. A broken or partial line is skipped
-and listed in `warnings`. When the run itself cannot finish, RaceProof throws
+and listed in `warnings`. When the run itself cannot finish, or every worker
+finished while a registered checkpoint was never released, RaceProof throws
 `RaceExecutionFailed`; its `result` property holds what was collected.
 
 ## JSON and JUnit
@@ -145,7 +149,8 @@ The JSON report has `schema_version` 1:
 }
 ```
 
-The run `outcome` is `passed`, `failed` or `timed_out`. Each expected
+The run `outcome` is `passed`, `failed` or `timed_out`; a run with a registered
+checkpoint that was never released is `failed`. Each expected
 participant appears once, with outcome `success`, `http_failure`,
 `application_exception`, `worker_error` or `missing`; a missing result is never
 counted as a success. Removing a key or changing its type or meaning needs a
@@ -153,7 +158,8 @@ new `schema_version`.
 
 The JUnit file has one testcase per participant. A non-2xx/3xx status becomes a
 `<failure>`; exceptions, worker errors and missing results become an `<error>`; a
-timed-out run adds a `RaceProof.Run` testcase with an `<error>`. Headers and
+timed-out run adds a `RaceProof.Run` testcase with an `<error>`, and so does
+each checkpoint that was never released (`checkpoint <name>`). Headers and
 bodies go into `<system-out>`. JUnit does not know which statuses your test
 expects, so a 409 is a failure there even when the test wanted it.
 
