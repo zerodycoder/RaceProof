@@ -90,6 +90,10 @@ on that path, or the participants left the route before it: the statuses in
 the report show where they stopped. When only some of them leave early, the
 ones at the checkpoint wait there until the run times out.
 
+A checkpoint after a lock is taken times out the same way: the worker holding
+the lock waits at the checkpoint and the others wait for the lock. Move it
+before the lock; see [checkpoints and locks](checkpoints.md#checkpoints-and-locks).
+
 ## Workers do not see the same data
 
 If the test sees rows and the workers do not, an open transaction or a

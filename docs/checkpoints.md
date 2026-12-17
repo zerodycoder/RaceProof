@@ -44,6 +44,31 @@ path, which would otherwise pass without racing. If some workers reached the
 checkpoint and are still waiting there, the run times out instead, and
 `assertAllFinished()` and `assertNoTimeouts()` fail.
 
+## Checkpoints and locks
+
+Keep a checkpoint out of code that holds a lock. A worker that reaches it after
+a `lockForUpdate()` read inside `DB::transaction()`, or while it holds a
+`Cache::lock()`, waits there with the lock held. The other workers wait for
+that lock or give up on it, so they never reach the checkpoint, and the run
+times out even though the code is correct.
+
+Put the checkpoint before the lock is taken. The workers meet there and then
+compete for the lock, so the test checks the lock under real contention:
+
+```php
+race_point('before-lock');
+
+DB::transaction(function () use ($id) {
+    $product = Product::query()->lockForUpdate()->findOrFail($id);
+
+    // check the stock, then write
+});
+```
+
+A checkpoint there does not force the read-then-write overlap the way one right
+after the read does. If the lock is removed later, the workers still start the
+read together, but the test may not fail on every run.
+
 ## Install the runtime in production
 
 `race_point()` and `Checkpoint` live in `raceproof/runtime`, a separate package
