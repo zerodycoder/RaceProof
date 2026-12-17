@@ -14,6 +14,7 @@ final readonly class RacePlan implements JsonSerializable
     /**
      * @param  list<string>  $checkpoints
      * @param  array<string, ParticipantSpec>  $participantSpecs
+     * @param  list<QueryCheckpoint>  $queryCheckpoints  checkpoints held before a query instead of at race_point()
      */
     public function __construct(
         public string $runId,
@@ -27,6 +28,7 @@ final readonly class RacePlan implements JsonSerializable
         public ?BootstrapSpec $bootstrap = null,
         public array $participantSpecs = [],
         public ?QueueSpec $queue = null,
+        public array $queryCheckpoints = [],
     ) {
         if (! preg_match('/^[a-f0-9]{32}$/', $runId)) {
             throw new InvalidRacePlan('Run ID must be a 32 character lowercase hex value.');
@@ -56,6 +58,24 @@ final readonly class RacePlan implements JsonSerializable
             if (! preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/', $checkpoint)) {
                 throw new InvalidRacePlan("Invalid checkpoint name [{$checkpoint}].");
             }
+        }
+
+        $queryCheckpointNames = [];
+
+        foreach ($queryCheckpoints as $queryCheckpoint) {
+            if (! $queryCheckpoint instanceof QueryCheckpoint) {
+                throw new InvalidRacePlan('Query checkpoints must be QueryCheckpoint instances.');
+            }
+
+            if (! in_array($queryCheckpoint->checkpoint, $checkpoints, true)) {
+                throw new InvalidRacePlan("Query checkpoint [{$queryCheckpoint->checkpoint}] is not a registered checkpoint.");
+            }
+
+            if (in_array($queryCheckpoint->checkpoint, $queryCheckpointNames, true)) {
+                throw new InvalidRacePlan("Checkpoint [{$queryCheckpoint->checkpoint}] has more than one query.");
+            }
+
+            $queryCheckpointNames[] = $queryCheckpoint->checkpoint;
         }
 
         foreach ($participantSpecs as $participantId => $spec) {
@@ -93,6 +113,13 @@ final readonly class RacePlan implements JsonSerializable
         $request = $data['request'] ?? null;
         $queue = $data['queue'] ?? null;
         $participantSpecs = [];
+        $queryCheckpoints = [];
+
+        foreach (Input::list($data, 'query_checkpoints') as $index => $queryCheckpoint) {
+            $queryCheckpoints[] = QueryCheckpoint::fromArray(
+                Input::mapValue($queryCheckpoint, "query_checkpoints.{$index}"),
+            );
+        }
 
         foreach (Input::map($data, 'participant_specs') as $participantId => $spec) {
             $participantSpecs[$participantId] = ParticipantSpec::fromArray(
@@ -112,6 +139,7 @@ final readonly class RacePlan implements JsonSerializable
             bootstrap: $bootstrap === null ? null : BootstrapSpec::fromArray(Input::mapValue($bootstrap, 'bootstrap')),
             participantSpecs: $participantSpecs,
             queue: $queue === null ? null : QueueSpec::fromArray(Input::mapValue($queue, 'queue')),
+            queryCheckpoints: $queryCheckpoints,
         );
     }
 
@@ -153,7 +181,19 @@ final readonly class RacePlan implements JsonSerializable
             'bootstrap' => $this->bootstrap,
             'participant_specs' => (object) $this->participantSpecs,
             'queue' => $this->queue,
+            'query_checkpoints' => $this->queryCheckpoints,
         ];
+    }
+
+    public function queryCheckpoint(string $checkpoint): ?QueryCheckpoint
+    {
+        foreach ($this->queryCheckpoints as $queryCheckpoint) {
+            if ($queryCheckpoint->checkpoint === $checkpoint) {
+                return $queryCheckpoint;
+            }
+        }
+
+        return null;
     }
 
     private function participantSpec(string $participantId): ?ParticipantSpec

@@ -22,6 +22,28 @@ final class RaceBuilderTest extends TestCase
         $this->app->make(RaceBuilder::class)->run();
     }
 
+    public function test_a_checkpoint_keeps_the_query_it_was_first_registered_with(): void
+    {
+        $race = $this->app->make(RaceBuilder::class)
+            ->postJson('/checkout')
+            ->releaseWhenAllReach('stock-write', beforeQuery: 'update products')
+            ->releaseWhenAllReach('stock-write', beforeQuery: 'update products')
+            ->releaseWhenAllReach('stock-write');
+
+        $this->expectException(InvalidRacePlan::class);
+        $this->expectExceptionMessage('Checkpoint [stock-write] is already held before a query matching [update products].');
+
+        $race->releaseWhenAllReach('stock-write', beforeQuery: 'insert into orders');
+    }
+
+    public function test_query_text_is_checked_when_the_checkpoint_is_registered(): void
+    {
+        $this->expectException(InvalidRacePlan::class);
+        $this->expectExceptionMessage('Checkpoint [stock-write] needs query text to match.');
+
+        $this->app->make(RaceBuilder::class)->releaseWhenAllReach('stock-write', beforeQuery: '  ');
+    }
+
     public function test_http_and_queue_modes_are_mutually_exclusive(): void
     {
         foreach ([

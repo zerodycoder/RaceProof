@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use RaceProof\Laravel\Data\AuthSpec;
 use RaceProof\Laravel\Data\BootstrapSpec;
 use RaceProof\Laravel\Data\ParticipantSpec;
+use RaceProof\Laravel\Data\QueryCheckpoint;
 use RaceProof\Laravel\Data\QueueSpec;
 use RaceProof\Laravel\Data\RacePlan;
 use RaceProof\Laravel\Data\RequestSpec;
@@ -50,6 +51,9 @@ final class RaceBuilder
 
     /** @var list<string> */
     private array $checkpoints = [];
+
+    /** @var list<QueryCheckpoint> */
+    private array $queryCheckpoints = [];
 
     /** @var (Closure(string): mixed)|null */
     private ?Closure $queueJobFactory = null;
@@ -197,8 +201,25 @@ final class RaceBuilder
         return $this;
     }
 
-    public function releaseWhenAllReach(string $checkpoint): self
+    /**
+     * Hold every participant at a checkpoint until all of them reach it. The
+     * checkpoint is a race_point() call with this name, or, with $beforeQuery,
+     * the first query in each participant whose SQL contains that text.
+     */
+    public function releaseWhenAllReach(string $checkpoint, ?string $beforeQuery = null): self
     {
+        if ($beforeQuery !== null) {
+            $registered = $this->queryCheckpointFor($checkpoint);
+
+            if ($registered === null) {
+                $this->queryCheckpoints[] = new QueryCheckpoint($checkpoint, $beforeQuery);
+            } elseif ($registered->beforeQuery !== $beforeQuery) {
+                throw new InvalidRacePlan(
+                    "Checkpoint [{$checkpoint}] is already held before a query matching [{$registered->beforeQuery}].",
+                );
+            }
+        }
+
         if (! in_array($checkpoint, $this->checkpoints, true)) {
             $this->checkpoints[] = $checkpoint;
         }
@@ -243,6 +264,7 @@ final class RaceBuilder
                     bootstrap: $this->bootstrap,
                     participantSpecs: $this->participantSpecs,
                     queue: $preparedQueue,
+                    queryCheckpoints: $this->queryCheckpoints,
                 ),
             );
         }
@@ -269,9 +291,21 @@ final class RaceBuilder
             pollIntervalMs: ConfigValue::integer($this->config, 'raceproof.runner.poll_interval_ms', 5),
             bootstrap: $this->bootstrap,
             participantSpecs: $this->participantSpecs,
+            queryCheckpoints: $this->queryCheckpoints,
         );
 
         return $this->orchestrator->run($plan);
+    }
+
+    private function queryCheckpointFor(string $checkpoint): ?QueryCheckpoint
+    {
+        foreach ($this->queryCheckpoints as $queryCheckpoint) {
+            if ($queryCheckpoint->checkpoint === $checkpoint) {
+                return $queryCheckpoint;
+            }
+        }
+
+        return null;
     }
 
     private function ensureHttpOptionsAllowed(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use RaceProof\Laravel\Contracts\CoordinatorStore;
 use RaceProof\Laravel\Support\DatabaseSafety;
 use RaceProof\Laravel\Tests\Fixtures\Jobs\BrokenQueueClaimJob;
 use RaceProof\Laravel\Tests\Fixtures\Jobs\FixedQueueClaimJob;
@@ -94,7 +95,8 @@ if ($migrationStatus !== 0) {
 }
 
 /** @param string|list<string> $checkpoints @return array<int, int> */
-function evidenceRun(string $uri, string|array $checkpoints, int $participants = 2): array
+/** @param array<string, string> $beforeQueries checkpoint name => query text */
+function evidenceRun(string $uri, string|array $checkpoints, int $participants = 2, array $beforeQueries = []): array
 {
     $race = race()
         ->participants($participants)
@@ -102,6 +104,10 @@ function evidenceRun(string $uri, string|array $checkpoints, int $participants =
 
     foreach ((array) $checkpoints as $checkpoint) {
         $race->releaseWhenAllReach($checkpoint);
+    }
+
+    foreach ($beforeQueries as $checkpoint => $beforeQuery) {
+        $race->releaseWhenAllReach($checkpoint, beforeQuery: $beforeQuery);
     }
 
     $result = $race->run();
@@ -461,6 +467,52 @@ evidenceAssert($fixedCompleted === 2, 'The bounded lock wait did not preserve bo
 $unexpected = evidenceRun('/api/timeout/unexpected', ['timeout-lock-held', 'timeout-gave-up']);
 evidenceStatuses($unexpected, [201 => 1, 500 => 1], 'timeout/unexpected');
 $scenarios['lock_timeout'] = compact('broken', 'brokenCompleted', 'fixed', 'fixedCompleted', 'unexpected');
+
+// Query checkpoints: the same overselling bug and fixes with no race_point()
+// in the code. The broken endpoint must oversell on every iteration.
+$queryCheckpoint = ['expected' => $iterations, 'broken_passed' => 0];
+
+for ($iteration = 1; $iteration <= $iterations; $iteration++) {
+    resetCommerceState();
+    evidenceStatuses(
+        evidenceRun('/api/query/oversell/broken', [], beforeQueries: ['stock-write' => 'update products']),
+        [201 => 2],
+        "query/broken #{$iteration}",
+    );
+    $state = commerceState(false);
+    evidenceAssert($state['stock'] === -1 && $state['orders'] === 2, "query/broken #{$iteration}: oversell was not reproduced.");
+    $queryCheckpoint['broken_passed']++;
+}
+
+resetCommerceState();
+$queryCheckpoint['fixed'] = evidenceRun('/api/query/oversell/fixed', [], beforeQueries: ['stock-write' => 'update products']);
+$state = commerceState(true);
+evidenceStatuses($queryCheckpoint['fixed'], [201 => 1, 409 => 1], 'query/fixed');
+evidenceAssert($state['stock'] === 0 && $state['orders'] === 1, 'query/fixed: inventory invariant failed.');
+
+resetCommerceState();
+$queryCheckpoint['locked'] = evidenceRun('/api/query/oversell/locked', [], beforeQueries: ['stock-read' => 'from products']);
+$state = commerceState(true);
+evidenceStatuses($queryCheckpoint['locked'], [201 => 1, 409 => 1], 'query/locked');
+evidenceAssert($state['stock'] === 0 && $state['orders'] === 1, 'query/locked: inventory invariant failed.');
+
+// Held after the row lock, the worker that holds it waits for the others,
+// which wait for the lock: the run must time out although the code is correct.
+resetCommerceState();
+config()->set('raceproof.runner.run_timeout_ms', 3_000);
+$heldInsideLock = race()
+    ->participants(2)
+    ->postJson('/api/query/oversell/locked')
+    ->releaseWhenAllReach('stock-write', beforeQuery: 'update products')
+    ->run();
+config()->set('raceproof.runner.run_timeout_ms', 120_000);
+evidenceAssert($heldInsideLock->timedOut, 'query/locked held inside the lock did not time out.');
+$queryCheckpoint['held_inside_lock'] = [
+    'timed_out' => $heldInsideLock->timedOut,
+    'reached' => count($heldInsideLock->timeline?->ofType('checkpoint.reached') ?? []),
+];
+app(CoordinatorStore::class)->cleanup($heldInsideLock->runId);
+$scenarios['query_checkpoint'] = $queryCheckpoint;
 
 $critical = ['expected' => $iterations, 'broken_passed' => 0, 'fixed_passed' => 0];
 

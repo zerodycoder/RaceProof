@@ -44,6 +44,38 @@ path, which would otherwise pass without racing. If some workers reached the
 checkpoint and are still waiting there, the run times out instead, and
 `assertAllFinished()` and `assertNoTimeouts()` fail.
 
+## Checkpoints on a query
+
+Added in 1.1. Instead of a `race_point()` call, a checkpoint can be the first
+query in each worker whose SQL contains a piece of text:
+
+```php
+race()
+    ->participants(5)
+    ->postJson('/api/checkout', ['product_id' => $product->id])
+    ->releaseWhenAllReach('stock-write', beforeQuery: 'update products')
+    ->run();
+```
+
+Each worker stops just before it runs that query, so the application needs no
+change. The rest works as with `race_point()`: the checkpoint releases when
+every worker has reached it, the report shows it under its name, and the run
+fails if not every worker got there, which also catches a typo in the query
+text.
+
+The text is matched against the SQL Laravel sends, with `?` placeholders instead
+of values. Case, identifier quotes and repeated whitespace are ignored, so
+`update products` matches the same query on MySQL, PostgreSQL and SQLite. It
+must match whole words: `update products` does not match `update
+products_archive`. Use the table name as it appears in the SQL, with its table
+prefix if you have one. Queries on every database connection count, including
+Laravel's own, such as a database session or cache store.
+
+A worker stops at the first matching query only; later matching queries run
+without stopping. Choose the query right after the read that can go stale,
+usually the write that depends on it. A name holds one query: registering it
+again with different text throws `InvalidRacePlan`.
+
 ## Checkpoints and locks
 
 Keep a checkpoint out of code that holds a lock. A worker that reaches it after
@@ -65,8 +97,12 @@ DB::transaction(function () use ($id) {
 });
 ```
 
-A checkpoint there does not force the read-then-write overlap the way one right
-after the read does. If the lock is removed later, the workers still start the
+With a query checkpoint, choose the locked read instead of the write that
+follows it, for example `beforeQuery: 'from products'` when that is the first
+query that reads the table.
+
+A checkpoint before the lock does not force the read-then-write overlap the way
+one right after the read does. If the lock is removed later, the workers still start the
 read together, but the test may not fail on every run.
 
 ## Install the runtime in production

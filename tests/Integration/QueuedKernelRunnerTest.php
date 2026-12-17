@@ -35,6 +35,14 @@ final class QueuedKernelRunnerTest extends TestCase
             'remaining_jobs' => 0,
         ], $evidence['unreleased'], $context);
 
+        self::assertSame([
+            'statuses' => ['204' => 3],
+            'counter' => 1,
+            'reached' => 3,
+            'released' => 1,
+            'remaining_jobs' => 0,
+        ], $evidence['query_checkpoint'], $context);
+
         foreach ($evidence['checkpointed']['participants'] as $participant) {
             self::assertSame('queue', $participant['execution'], $context);
             self::assertSame(1, $participant['attempts'], $context);

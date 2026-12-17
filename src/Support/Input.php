@@ -140,15 +140,26 @@ final class Input
 
     /**
      * @param  array<string, mixed>  $data
-     * @return list<string>
+     * @return list<mixed>
      */
-    public static function stringList(array $data, string $key): array
+    public static function list(array $data, string $key): array
     {
         $value = $data[$key] ?? [];
 
         if (! is_array($value) || ! array_is_list($value)) {
             throw new InvalidRacePlan("Field [{$key}] must be a list.");
         }
+
+        return $value;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return list<string>
+     */
+    public static function stringList(array $data, string $key): array
+    {
+        $value = self::list($data, $key);
 
         foreach ($value as $item) {
             if (! is_string($item)) {

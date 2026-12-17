@@ -15,9 +15,6 @@ something you need is missing, open an issue.
   ends on 31 December 2026, and the
   [versioning policy](docs/maintainers/api-and-versioning.md) allows dropping
   it in a minor release after that.
-- Checkpoints on a database query: hold a worker just before it runs a
-  matching query, so a race can be set up without a `race_point()` call in the
-  application.
 - Release the same checkpoint name more than once in a run, for a
   `race_point()` inside a loop or a retry.
 - `raceproof:clean` leaves runs that are still running alone. Today it deletes

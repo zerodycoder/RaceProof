@@ -293,13 +293,29 @@ final readonly class RaceOrchestrator implements RaceRunner
     private function unreleasedMessage(RacePlan $plan, array $unreleased): string
     {
         $sentences = [];
+        $codeCheckpoint = false;
+        $queryCheckpoint = false;
 
         foreach ($unreleased as [$checkpoint, $reached]) {
-            $sentences[] = "Checkpoint [{$checkpoint}] was reached by {$reached}/{$plan->participants} participants, so it was never released.";
+            $query = $plan->queryCheckpoint($checkpoint);
+            $where = $query === null ? '' : " (before a query matching [{$query->beforeQuery}])";
+            $sentences[] = "Checkpoint [{$checkpoint}]{$where} was reached by {$reached}/{$plan->participants} participants, so it was never released.";
+
+            if ($query === null) {
+                $codeCheckpoint = true;
+            } else {
+                $queryCheckpoint = true;
+            }
         }
 
+        $check = match (true) {
+            $codeCheckpoint && $queryCheckpoint => 'race_point() still runs with that name, or that a matching query still runs',
+            $queryCheckpoint => 'a matching query still runs',
+            default => 'race_point() still runs with that name',
+        };
+
         return implode(' ', $sentences)
-            .' Check that race_point() still runs with that name, and that every participant gets that far:'
+            ." Check that {$check}, and that every participant gets that far:"
             .' the statuses below show where they stopped.';
     }
 

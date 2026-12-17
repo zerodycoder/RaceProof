@@ -9,6 +9,7 @@ use RaceProof\Laravel\Contracts\RaceClock;
 use RaceProof\Laravel\Contracts\WorkerProcess;
 use RaceProof\Laravel\Contracts\WorkerProcessFactory;
 use RaceProof\Laravel\Data\ParticipantResult;
+use RaceProof\Laravel\Data\QueryCheckpoint;
 use RaceProof\Laravel\Data\RacePlan;
 use RaceProof\Laravel\Data\RequestSpec;
 use RaceProof\Laravel\Data\TimelineEvent;
@@ -207,6 +208,48 @@ final class RaceOrchestratorLifecycleTest extends TestCase
         self::assertSame([], $store->cleanedRuns);
         self::assertSame(1, $processes['p1']->waitCalls);
         self::assertSame(1, $processes['p2']->waitCalls);
+    }
+
+    public function test_an_unreleased_query_checkpoint_names_the_query_it_waited_for(): void
+    {
+        foreach ([
+            'query only' => [
+                ['stock-write'],
+                'Checkpoint [stock-write] (before a query matching [update products]) was reached by 0/2 participants, '
+                .'so it was never released. Check that a matching query still runs, and that every participant gets '
+                .'that far: the statuses below show where they stopped.',
+            ],
+            'query and race_point()' => [
+                ['stock-read', 'stock-write'],
+                'Checkpoint [stock-read] was reached by 0/2 participants, so it was never released. '
+                .'Checkpoint [stock-write] (before a query matching [update products]) was reached by 0/2 participants, '
+                .'so it was never released. Check that race_point() still runs with that name, or that a matching '
+                .'query still runs, and that every participant gets that far: the statuses below show where they stopped.',
+            ],
+        ] as $case => [$checkpoints, $message]) {
+            $plan = $this->plan(
+                checkpoints: $checkpoints,
+                queryCheckpoints: [new QueryCheckpoint('stock-write', 'update products')],
+            );
+            $store = new LifecycleCoordinatorStore;
+            $store->ready = 2;
+            $store->storedResults = [
+                $this->participant($plan, 'p1', 201),
+                $this->participant($plan, 'p2', 201),
+            ];
+            $processes = [
+                'p1' => new LifecycleWorkerProcess(running: false),
+                'p2' => new LifecycleWorkerProcess(running: false),
+            ];
+
+            try {
+                $this->orchestrator($store, new LifecycleProcessFactory($processes), new LifecycleClock([0]))
+                    ->run($plan);
+                self::fail("{$case}: a run with an unreleased query checkpoint passed.");
+            } catch (RaceExecutionFailed $exception) {
+                self::assertStringStartsWith($message."\n\nRaceProof run {$plan->runId}", $exception->getMessage(), $case);
+            }
+        }
     }
 
     public function test_a_numeric_checkpoint_name_is_reported_unreleased_as_a_string(): void
@@ -572,10 +615,12 @@ final class RaceOrchestratorLifecycleTest extends TestCase
     }
 
     /** @param list<string> $checkpoints */
+    /** @param list<QueryCheckpoint> $queryCheckpoints */
     private function plan(
         array $checkpoints = [],
         int $spawnTimeoutMs = 10,
         int $runTimeoutMs = 10,
+        array $queryCheckpoints = [],
     ): RacePlan {
         return new RacePlan(
             runId: str_repeat('a', 32),
@@ -585,6 +630,7 @@ final class RaceOrchestratorLifecycleTest extends TestCase
             spawnTimeoutMs: $spawnTimeoutMs,
             runTimeoutMs: $runTimeoutMs,
             pollIntervalMs: 1,
+            queryCheckpoints: $queryCheckpoints,
         );
     }
 

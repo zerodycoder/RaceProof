@@ -35,7 +35,7 @@
         "method RaceProof\\Laravel\\RaceBuilder::postJson(string $uri, array $payload = []): self",
         "method RaceProof\\Laravel\\RaceBuilder::queue(Closure $jobFactory, string $connection = 'default'): self",
         "method RaceProof\\Laravel\\RaceBuilder::queueAttempts(int $maxAttempts, int $backoffSeconds = 0): self",
-        "method RaceProof\\Laravel\\RaceBuilder::releaseWhenAllReach(string $checkpoint): self",
+        "method RaceProof\\Laravel\\RaceBuilder::releaseWhenAllReach(string $checkpoint, ?string $beforeQuery = null): self",
         "method RaceProof\\Laravel\\RaceBuilder::run(): RaceProof\\Laravel\\Results\\RaceResult",
         "method RaceProof\\Laravel\\RaceBuilder::startTogether(): self",
         "method RaceProof\\Laravel\\RaceBuilder::withBootstrap(string $bootstrap, array $configuration = []): self",

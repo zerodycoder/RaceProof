@@ -21,6 +21,7 @@ use RaceProof\Laravel\Contracts\WorkerProcessFactory;
 use RaceProof\Laravel\Coordination\FileCoordinatorStore;
 use RaceProof\Laravel\Execution\KernelRequestExecutor;
 use RaceProof\Laravel\Execution\ParticipantExecutorResolver;
+use RaceProof\Laravel\Execution\QueryCheckpoints;
 use RaceProof\Laravel\Execution\RaceContext;
 use RaceProof\Laravel\Execution\RaceOrchestrator;
 use RaceProof\Laravel\Execution\SymfonyWorkerProcessFactory;
@@ -47,6 +48,11 @@ final class RaceProofServiceProvider extends ServiceProvider
 
         $this->app->singleton(RaceContext::class);
         $this->app->singleton(RacePoint::class);
+        $this->app->singleton(QueryCheckpoints::class, fn (): QueryCheckpoints => new QueryCheckpoints(
+            $this->app->make('db'),
+            $this->app->make('events'),
+            $this->app->make(RacePoint::class),
+        ));
         $this->app->singleton(RaceClock::class, SystemRaceClock::class);
         $this->app->singleton(WorkerProcessFactory::class, SymfonyWorkerProcessFactory::class);
         $this->app->singleton(QueueConnectionGuard::class);
