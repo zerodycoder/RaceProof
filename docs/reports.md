@@ -49,8 +49,9 @@ without a worker error or exception. That means a
 run with fine responses is deleted even when your invariant fails. Other runs
 are kept, and the failure report prints their path. To keep every run, set
 `'cleanup_successful_runs' => false` under `runner` in `config/raceproof.php`.
-`php artisan raceproof:clean` deletes all kept runs, including one that is
-still running, so don't run it while race tests run. These files can hold
+`php artisan raceproof:clean` deletes all kept runs. From 1.1 it leaves runs
+that are still running alone, so it is safe to run while race tests run; the
+run of a test process that crashed counts as finished. These files can hold
 credentials; see [safety](safety.md#what-raceproof-writes-to-disk).
 
 ## Timeline

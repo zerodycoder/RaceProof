@@ -192,10 +192,38 @@ final class ConsoleCommandsTest extends TestCase
 
         $this->artisan('raceproof:clean')
             ->expectsOutputToContain('Removed 1 RaceProof run(s).')
+            ->doesntExpectOutputToContain('still running')
             ->assertExitCode(Command::SUCCESS);
 
         self::assertDirectoryDoesNotExist($this->coordinatorPath.'/'.$valid);
         self::assertDirectoryExists($this->coordinatorPath.'/'.$invalid);
+    }
+
+    public function test_clean_keeps_running_runs_and_removes_finished_ones(): void
+    {
+        $owner = new FileCoordinatorStore($this->coordinatorPath);
+        $running = $this->plan(str_repeat('e', 32));
+        $finished = $this->plan(str_repeat('f', 32));
+        $owner->createRun($running);
+        $owner->createRun($finished);
+        $owner->finishRun($finished->runId);
+
+        $this->artisan('raceproof:clean')
+            ->expectsOutputToContain('Removed 1 RaceProof run(s).')
+            ->expectsOutputToContain('Kept 1 run(s) that are still running.')
+            ->assertExitCode(Command::SUCCESS);
+
+        self::assertFileExists($this->coordinatorPath.'/'.$running->runId.'/plan.json');
+        self::assertDirectoryDoesNotExist($this->coordinatorPath.'/'.$finished->runId);
+
+        $owner->finishRun($running->runId);
+
+        $this->artisan('raceproof:clean')
+            ->expectsOutputToContain('Removed 1 RaceProof run(s).')
+            ->doesntExpectOutputToContain('still running')
+            ->assertExitCode(Command::SUCCESS);
+
+        self::assertSame([], glob($this->coordinatorPath.'/*') ?: []);
     }
 
     public function test_worker_rejects_missing_string_options(): void

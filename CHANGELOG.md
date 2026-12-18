@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `raceproof:clean` leaves runs that are still running alone and says how many
+  it kept. Before, it also deleted the files of a race that was running in
+  another process, such as a parallel CI job, and that race then failed with
+  `Cannot record timeline event for missing run`. A run whose test process
+  died counts as finished and is removed. Each run now has a
+  `<run-id>.lock` file next to its directory while it runs.
 - `releaseWhenAllReach()` takes an optional `beforeQuery` argument. Each worker
   then stops just before its first query whose SQL contains that text, so a
   race can be set up without a `race_point()` call in the application. An

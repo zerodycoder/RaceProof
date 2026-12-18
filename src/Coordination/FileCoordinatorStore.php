@@ -27,6 +27,16 @@ final class FileCoordinatorStore implements CoordinatorStore
 {
     private readonly string $basePath;
 
+    /**
+     * Lock handles of the runs this process created and has not finished.
+     * Each run has a lock file next to its directory, locked while the run
+     * runs. The operating system drops the lock when the process ends, so the
+     * run of a test process that died counts as finished.
+     *
+     * @var array<string, resource>
+     */
+    private array $runLocks = [];
+
     public function __construct(string $basePath)
     {
         $normalized = rtrim($basePath, '/\\');
@@ -70,16 +80,21 @@ final class FileCoordinatorStore implements CoordinatorStore
 
     public function retainedRunIds(): array
     {
-        $runIds = [];
+        $base = rtrim($this->basePath, '/\\');
+        $names = array_map(basename(...), glob($base.'/*', GLOB_ONLYDIR) ?: []);
 
-        foreach (glob(rtrim($this->basePath, '/\\').'/*', GLOB_ONLYDIR) ?: [] as $directory) {
-            $runId = basename($directory);
-
-            if (preg_match('/^[a-f0-9]{32}$/D', $runId) === 1) {
-                $runIds[] = $runId;
+        // A lock file without a directory is left when a process died between
+        // locking a new run and creating its directory.
+        foreach (glob($base.'/*.lock') ?: [] as $lock) {
+            if (is_file($lock)) {
+                $names[] = basename($lock, '.lock');
             }
         }
 
+        $runIds = array_unique(array_filter(
+            $names,
+            static fn (string $name): bool => preg_match('/^[a-f0-9]{32}$/D', $name) === 1,
+        ));
         sort($runIds, SORT_STRING);
 
         return $runIds;
@@ -93,14 +108,71 @@ final class FileCoordinatorStore implements CoordinatorStore
     public function createRun(RacePlan $plan): void
     {
         $directory = $this->runDirectory($plan->runId);
-        $this->makeDirectory($directory.'/participants');
-        $this->makeDirectory($directory.'/checkpoints');
-        $this->atomicWrite($directory.'/plan.json', $this->encode($plan));
-        $this->recordEvent(TimelineEvent::make($plan->runId, 'run.created', data: [
-            'participants' => $plan->participants,
-            'checkpoint_count' => count($plan->checkpoints),
-            'participant_override_count' => count($plan->participantSpecs),
-        ]));
+        $this->makeDirectory($this->basePath);
+        $this->lockRun($plan->runId);
+
+        try {
+            $this->makeDirectory($directory.'/participants');
+            $this->makeDirectory($directory.'/checkpoints');
+            $this->atomicWrite($directory.'/plan.json', $this->encode($plan));
+            $this->recordEvent(TimelineEvent::make($plan->runId, 'run.created', data: [
+                'participants' => $plan->participants,
+                'checkpoint_count' => count($plan->checkpoints),
+                'participant_override_count' => count($plan->participantSpecs),
+            ]));
+        } catch (Throwable $exception) {
+            $this->finishRun($plan->runId);
+
+            throw $exception;
+        }
+    }
+
+    public function isRunning(string $runId): bool
+    {
+        if (isset($this->runLocks[$runId])) {
+            return true;
+        }
+
+        $path = $this->lockPath($runId);
+
+        if (! is_file($path)) {
+            return false;
+        }
+
+        $handle = @fopen($path, 'r');
+
+        if ($handle === false) {
+            // Windows does not open a lock file that its run is deleting.
+            return is_file($path);
+        }
+
+        try {
+            if (! flock($handle, LOCK_EX | LOCK_NB)) {
+                return true;
+            }
+
+            flock($handle, LOCK_UN);
+
+            return false;
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    public function finishRun(string $runId): void
+    {
+        $handle = $this->runLocks[$runId] ?? null;
+
+        if ($handle === null) {
+            return;
+        }
+
+        unset($this->runLocks[$runId]);
+        // Deleted before the unlock, so no other process can lock the file
+        // and leave it behind. Windows removes it when the handle closes.
+        @unlink($this->lockPath($runId));
+        flock($handle, LOCK_UN);
+        fclose($handle);
     }
 
     public function plan(string $runId): RacePlan
@@ -284,24 +356,26 @@ final class FileCoordinatorStore implements CoordinatorStore
     {
         $directory = $this->runDirectory($runId);
 
-        if (! is_dir($directory)) {
-            return;
-        }
+        if (is_dir($directory)) {
+            $iterator = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::CHILD_FIRST,
+            );
 
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST,
-        );
+            foreach ($iterator as $entry) {
+                if (! $entry instanceof SplFileInfo) {
+                    throw new RaceProofException('Unexpected coordinator directory entry.');
+                }
 
-        foreach ($iterator as $entry) {
-            if (! $entry instanceof SplFileInfo) {
-                throw new RaceProofException('Unexpected coordinator directory entry.');
+                $entry->isDir() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
             }
 
-            $entry->isDir() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
+            @rmdir($directory);
         }
 
-        @rmdir($directory);
+        // The run stays marked as running until its files are gone.
+        $this->finishRun($runId);
+        @unlink($this->lockPath($runId));
     }
 
     private function participantPath(string $runId, string $participantId, string $suffix): string
@@ -316,6 +390,39 @@ final class FileCoordinatorStore implements CoordinatorStore
         }
 
         return $this->runDirectory($runId).'/checkpoints/'.$checkpoint;
+    }
+
+    private function lockRun(string $runId): void
+    {
+        $path = $this->lockPath($runId);
+        $handle = @fopen($path, 'c');
+
+        if ($handle === false) {
+            throw new RaceProofException("Unable to create RaceProof run lock [{$path}].");
+        }
+
+        @chmod($path, 0600);
+
+        if (flock($handle, LOCK_EX | LOCK_NB, $wouldBlock)) {
+            $this->runLocks[$runId] = $handle;
+
+            return;
+        }
+
+        fclose($handle);
+
+        if ($wouldBlock === 1) {
+            throw new RaceProofException("RaceProof run [{$runId}] is already running.");
+        }
+
+        // The file system has no file locks. The run goes ahead unmarked, as
+        // runs did before 1.1, and raceproof:clean cannot tell it is running.
+        @unlink($path);
+    }
+
+    private function lockPath(string $runId): string
+    {
+        return $this->runDirectory($runId).'.lock';
     }
 
     private function runDirectory(string $runId): string

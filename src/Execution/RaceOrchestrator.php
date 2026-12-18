@@ -150,6 +150,8 @@ final readonly class RaceOrchestrator implements RaceRunner
             throw $exception;
         } catch (Throwable $exception) {
             return $this->failedRun($plan, $processes, $timedOut, $exception);
+        } finally {
+            $this->store->finishRun($plan->runId);
         }
     }
 

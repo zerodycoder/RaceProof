@@ -173,7 +173,7 @@ user through `forParticipant()`. See [writing tests](docs/writing-tests.md).
 
 - `php artisan raceproof:doctor --self-test --env=testing` checks the setup.
 - `php artisan make:race-test CheckoutRace /api/checkout --participants=3` writes a test (`--pest` for Pest).
-- `php artisan raceproof:clean` deletes the files kept from failed runs.
+- `php artisan raceproof:clean` deletes the files kept from failed runs. From 1.1 it leaves runs that are still running alone.
 
 ## Limits
 
