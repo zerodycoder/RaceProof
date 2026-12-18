@@ -52,6 +52,15 @@ final class SqlStatementTest extends TestCase
         yield 'upsert' => ['insert into "orders" ("id") values (?) on conflict ("id") do update set "id" = excluded."id"', 'orders'];
         yield 'replace' => ['replace into `orders` (`id`) values (?)', 'orders'];
         yield 'delete' => ['delete from "products" where "id" = ?', 'products'];
+        yield 'mysql delete with a join' => [
+            'delete `products` from `products` inner join `orders` on `orders`.`product_id` = `products`.`id` where `orders`.`id` = ?',
+            'products',
+        ];
+        yield 'mysql delete with a join and an alias' => [
+            'delete `p` from `products` as `p` inner join `orders` on `orders`.`product_id` = `p`.`id`',
+            'products',
+        ];
+        yield 'delete from a table named like a keyword' => ['delete from `from` where `id` = ?', 'from'];
         yield 'mysql update ignore' => ['update ignore `products` set `stock` = 0', 'products'];
         yield 'schema prefix' => ['update "public"."products" set "stock" = 0', 'products'];
         yield 'upper case' => ['UPDATE products SET stock = 0', 'products'];

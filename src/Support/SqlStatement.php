@@ -55,7 +55,9 @@ final class SqlStatement
         $patterns = [
             '/^(?:insert|replace)(?: (?:or [a-z]+|ignore|low_priority|high_priority|delayed))* into '.self::TABLE.'/',
             '/^update(?: (?:or [a-z]+|ignore|low_priority|only))* '.self::TABLE.'/',
-            '/^delete(?: (?:low_priority|quick|ignore))* from (?:only )?'.self::TABLE.'/',
+            // MySQL names the target before FROM when the delete has joins:
+            // delete p from products as p inner join ...
+            '/^delete(?: (?:low_priority|quick|ignore))*(?: [a-z0-9_$.]+)?? from (?:only )?'.self::TABLE.'/',
         ];
 
         foreach ($patterns as $pattern) {
