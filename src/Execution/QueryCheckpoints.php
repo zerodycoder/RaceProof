@@ -157,35 +157,51 @@ final class QueryCheckpoints
     }
 
     /**
-     * The tables of Laravel's database queue, failed jobs and batches. The
-     * queue reads a job and then reserves or deletes it, which is not a race
-     * in the application.
+     * The tables of Laravel's database queue, failed jobs and batches, with
+     * the table prefix of the database connection each one is on, as they
+     * appear in the SQL. The queue reads a job and then reserves or deletes
+     * it, which is not a race in the application.
      *
      * @return array<string, true>
      */
     private function queueTables(): array
     {
         $tables = [
-            $this->config->get('queue.failed.table', 'failed_jobs'),
-            $this->config->get('queue.batching.table', 'job_batches'),
+            [$this->config->get('queue.failed.database'), $this->config->get('queue.failed.table', 'failed_jobs')],
+            [$this->config->get('queue.batching.database'), $this->config->get('queue.batching.table', 'job_batches')],
         ];
         $connections = $this->config->get('queue.connections', []);
 
         foreach (is_array($connections) ? $connections : [] as $connection) {
             if (is_array($connection) && ($connection['driver'] ?? null) === 'database') {
-                $tables[] = $connection['table'] ?? 'jobs';
+                $tables[] = [$connection['connection'] ?? null, $connection['table'] ?? 'jobs'];
             }
         }
 
         $names = [];
 
-        foreach ($tables as $table) {
+        foreach ($tables as [$database, $table]) {
             if (is_string($table) && $table !== '') {
-                $names[strtolower($table)] = true;
+                // Laravel puts the prefix on the table, after any schema.
+                $position = strrpos($table, '.');
+                $name = $position === false ? $table : substr($table, $position + 1);
+                $names[strtolower($this->tablePrefix($database).$name)] = true;
             }
         }
 
         return $names;
+    }
+
+    private function tablePrefix(mixed $database): string
+    {
+        $database = is_string($database) && $database !== ''
+            ? $database
+            : $this->config->get('database.default');
+        $prefix = is_string($database)
+            ? $this->config->get("database.connections.{$database}.prefix", '')
+            : '';
+
+        return is_string($prefix) ? $prefix : '';
     }
 
     private function hook(Connection $connection): void

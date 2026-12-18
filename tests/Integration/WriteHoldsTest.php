@@ -18,6 +18,16 @@ use RaceProof\Runtime\Contracts\CheckpointHandler;
  */
 final class WriteHoldsTest extends TestCase
 {
+    protected function defineEnvironment($app): void
+    {
+        parent::defineEnvironment($app);
+        $app['config']->set('database.connections.prefixed', [
+            'driver' => 'sqlite',
+            'database' => ':memory:',
+            'prefix' => 'rp_',
+        ]);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -75,6 +85,30 @@ final class WriteHoldsTest extends TestCase
         }
 
         self::assertSame([], $handler->synced);
+    }
+
+    public function test_queue_tables_are_left_out_with_their_connection_table_prefix(): void
+    {
+        $config = $this->app?->make('config');
+        $config?->set('queue.connections.prefixed', ['driver' => 'database', 'connection' => 'prefixed', 'table' => 'jobs']);
+        $config?->set('queue.failed.database', 'prefixed');
+        $config?->set('queue.batching.database', 'prefixed');
+        $prefixed = DB::connection('prefixed');
+
+        foreach (['jobs', 'failed_jobs', 'job_batches', 'products'] as $table) {
+            $prefixed->statement("create table rp_{$table} (id integer primary key, queue text)");
+        }
+
+        $handler = new WriteRecordingHandler;
+        $this->hooks($handler)->activate($this->plan());
+
+        foreach (['jobs', 'failed_jobs', 'job_batches', 'products'] as $table) {
+            $prefixed->table($table)->where('queue', 'default')->first();
+            $prefixed->table($table)->where('queue', 'default')->delete();
+        }
+
+        // The SQL has the prefix, so the hold name has it too.
+        self::assertSame(['write.rp_products.1'], $handler->synced);
     }
 
     public function test_a_query_can_reach_a_query_checkpoint_and_a_write_hold(): void

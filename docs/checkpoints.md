@@ -92,9 +92,9 @@ race()
 Each worker notes the tables it reads. Before each insert, update or delete on
 a table it read earlier in the same request or job, it stops until the other
 workers reach the same write. That is where a read-then-write race happens: the
-read goes stale while the others write. The holds are named after the table
-and counted: `write.products.1` is a worker's first held write to `products`,
-`write.products.2` its second.
+read goes stale while the others write. The holds are named after the table,
+as it appears in the SQL with any table prefix, and counted: `write.products.1`
+is a worker's first held write to `products`, `write.products.2` its second.
 
 A hold is released when every worker has reached it or has finished, or when no
 other worker has arrived for one second. The wait keeps correct code passing.
@@ -120,7 +120,8 @@ What counts:
 - Laravel's own reads and writes count too, such as Sanctum updating a token's
   `last_used_at`, or a database session or cache store. Those holds release as
   soon as every worker reaches them. The tables of the database queue, failed
-  jobs and job batches are left out.
+  jobs and job batches are left out, with the table prefix of their database
+  connection.
 - Races outside the database are not seen: cache values, files, or calls to
   other services. Use `race_point()` for those.
 - Queries in the test itself and in bootstrap classes are not held.
