@@ -6,6 +6,7 @@ namespace RaceProof\Laravel\Reports;
 
 use Illuminate\Contracts\Config\Repository as Config;
 use RaceProof\Laravel\Data\ParticipantResult;
+use RaceProof\Laravel\Results\CoordinationSummary;
 use RaceProof\Laravel\Results\RaceResult;
 use RaceProof\Laravel\Support\ConfigValue;
 use RaceProof\Laravel\Support\SensitiveDataRedactor;
@@ -248,41 +249,6 @@ final readonly class RaceReportFactory
             return null;
         }
 
-        $ready = [];
-        $checkpoints = [];
-
-        foreach ($result->timeline->events as $event) {
-            if ($event->type === 'participant.ready' && $event->participantId !== null) {
-                $ready[$event->participantId] = true;
-            }
-
-            if ($event->checkpoint === null) {
-                continue;
-            }
-
-            $checkpoints[$event->checkpoint] ??= ['participants' => [], 'released' => false];
-
-            if ($event->type === 'checkpoint.reached' && $event->participantId !== null) {
-                $checkpoints[$event->checkpoint]['participants'][$event->participantId] = true;
-            }
-
-            if ($event->type === 'checkpoint.released') {
-                $checkpoints[$event->checkpoint]['released'] = true;
-            }
-        }
-
-        $summary = ['ready '.count($ready).'/'.$result->expectedParticipants];
-
-        foreach ($checkpoints as $checkpoint => $state) {
-            $summary[] = sprintf(
-                '%s %d/%d %s',
-                $checkpoint,
-                count($state['participants']),
-                $result->expectedParticipants,
-                $state['released'] ? 'released' : 'blocked',
-            );
-        }
-
-        return $this->diagnostic(implode('; ', $summary));
+        return $this->diagnostic(CoordinationSummary::of($result->timeline, $result->expectedParticipants));
     }
 }

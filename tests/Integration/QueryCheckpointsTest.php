@@ -120,7 +120,7 @@ final class QueryCheckpointsTest extends TestCase
 
     private function checkpoints(CheckpointHandler $handler): QueryCheckpoints
     {
-        return new QueryCheckpoints($this->app?->make('db'), $this->app?->make('events'), $handler);
+        return new QueryCheckpoints($this->app?->make('db'), $this->app?->make('events'), $handler, $this->app?->make('config'));
     }
 
     private function plan(QueryCheckpoint ...$queryCheckpoints): RacePlan

@@ -11,10 +11,14 @@ use RaceProof\Laravel\Support\ParticipantId;
 
 final readonly class RacePlan implements JsonSerializable
 {
+    /** Names of the holds that holdBeforeWrites() places start with this. */
+    public const WRITE_HOLD_PREFIX = 'write.';
+
     /**
      * @param  list<string>  $checkpoints
      * @param  array<string, ParticipantSpec>  $participantSpecs
      * @param  list<QueryCheckpoint>  $queryCheckpoints  checkpoints held before a query instead of at race_point()
+     * @param  int|null  $writeHoldWaitMs  null, or how long a write hold waits for the next worker
      */
     public function __construct(
         public string $runId,
@@ -29,6 +33,7 @@ final readonly class RacePlan implements JsonSerializable
         public array $participantSpecs = [],
         public ?QueueSpec $queue = null,
         public array $queryCheckpoints = [],
+        public ?int $writeHoldWaitMs = null,
     ) {
         if (! preg_match('/^[a-f0-9]{32}$/', $runId)) {
             throw new InvalidRacePlan('Run ID must be a 32 character lowercase hex value.');
@@ -76,6 +81,22 @@ final readonly class RacePlan implements JsonSerializable
             }
 
             $queryCheckpointNames[] = $queryCheckpoint->checkpoint;
+        }
+
+        if ($writeHoldWaitMs !== null) {
+            if ($writeHoldWaitMs < 10 || $writeHoldWaitMs >= $runTimeoutMs) {
+                throw new InvalidRacePlan(
+                    "The write hold wait must be at least 10 ms and shorter than the {$runTimeoutMs} ms run timeout.",
+                );
+            }
+
+            foreach ($checkpoints as $checkpoint) {
+                if (str_starts_with($checkpoint, self::WRITE_HOLD_PREFIX)) {
+                    throw new InvalidRacePlan(
+                        "Checkpoint [{$checkpoint}] starts with [".self::WRITE_HOLD_PREFIX.'], which holdBeforeWrites() uses for its holds.',
+                    );
+                }
+            }
         }
 
         foreach ($participantSpecs as $participantId => $spec) {
@@ -140,6 +161,7 @@ final readonly class RacePlan implements JsonSerializable
             participantSpecs: $participantSpecs,
             queue: $queue === null ? null : QueueSpec::fromArray(Input::mapValue($queue, 'queue')),
             queryCheckpoints: $queryCheckpoints,
+            writeHoldWaitMs: Input::optionalInteger($data, 'write_hold_wait_ms'),
         );
     }
 
@@ -182,7 +204,25 @@ final readonly class RacePlan implements JsonSerializable
             'participant_specs' => (object) $this->participantSpecs,
             'queue' => $this->queue,
             'query_checkpoints' => $this->queryCheckpoints,
+            'write_hold_wait_ms' => $this->writeHoldWaitMs,
         ];
+    }
+
+    /**
+     * The hold before a worker's $occurrence-th write to $table among writes
+     * to tables it read before. Workers on the same path reach the same names.
+     */
+    public static function writeHoldName(string $table, int $occurrence): string
+    {
+        $table = substr((string) preg_replace('/[^A-Za-z0-9_-]/', '-', $table), 0, 100);
+
+        return self::WRITE_HOLD_PREFIX.$table.'.'.$occurrence;
+    }
+
+    public function isWriteHold(string $checkpoint): bool
+    {
+        return $this->writeHoldWaitMs !== null
+            && str_starts_with($checkpoint, self::WRITE_HOLD_PREFIX);
     }
 
     public function queryCheckpoint(string $checkpoint): ?QueryCheckpoint

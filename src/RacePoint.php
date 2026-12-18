@@ -26,7 +26,7 @@ final readonly class RacePoint implements CheckpointHandler
             return;
         }
 
-        if (! in_array($name, $plan->checkpoints, true)) {
+        if (! in_array($name, $plan->checkpoints, true) && ! $plan->isWriteHold($name)) {
             throw new InvalidRacePlan(
                 "Checkpoint [{$name}] was reached but not registered with releaseWhenAllReach().",
             );

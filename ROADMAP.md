@@ -29,5 +29,6 @@ something you need is missing, open an issue.
 ## Not planned
 
 - Load testing and benchmarks.
-- Finding races on its own. RaceProof reproduces a race you already suspect
-  and keeps the fix under test.
+- Searching an application for races. RaceProof runs the requests and jobs you
+  point it at, reproduces the race there and keeps the fix under test;
+  `holdBeforeWrites()` finds the read-then-write points inside them.

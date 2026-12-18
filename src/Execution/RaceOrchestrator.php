@@ -67,6 +67,7 @@ final readonly class RaceOrchestrator implements RaceRunner
 
             $deadline = $this->clock->nowNs() + ($plan->runTimeoutMs * 1_000_000);
             $released = [];
+            $writeHolds = [];
 
             while (true) {
                 foreach ($plan->checkpoints as $checkpoint) {
@@ -74,6 +75,10 @@ final readonly class RaceOrchestrator implements RaceRunner
                         $this->store->releaseCheckpoint($plan->runId, $checkpoint);
                         $released[$checkpoint] = true;
                     }
+                }
+
+                if ($plan->writeHoldWaitMs !== null) {
+                    $this->releaseWriteHolds($plan, $processes, $released, $writeHolds);
                 }
 
                 if ($this->allStopped($processes)) {
@@ -258,6 +263,63 @@ final readonly class RaceOrchestrator implements RaceRunner
             }
 
             $this->clock->sleepMilliseconds($plan->pollIntervalMs);
+        }
+    }
+
+    /**
+     * A write hold is released when every participant has reached it or has
+     * finished, or when no participant has arrived for the plan's wait. The
+     * wait keeps correct code from timing out: a worker held while it keeps a
+     * lock never meets the workers that wait for that lock.
+     *
+     * @param  array<string, WorkerProcess>  $processes
+     * @param  array<string, true>  $released
+     * @param  array<string, array{int, int}>  $writeHolds  arrivals at each hold and when that count last changed
+     */
+    private function releaseWriteHolds(RacePlan $plan, array $processes, array &$released, array &$writeHolds): void
+    {
+        $waitNs = (int) $plan->writeHoldWaitMs * 1_000_000;
+
+        foreach ($this->store->reachedCheckpoints($plan->runId) as $checkpoint) {
+            if (isset($released[$checkpoint]) || ! $plan->isWriteHold($checkpoint)) {
+                continue;
+            }
+
+            $reached = $this->store->participantsAt($plan->runId, $checkpoint);
+
+            if ($reached === []) {
+                continue;
+            }
+
+            $now = $this->clock->nowNs();
+
+            if (($writeHolds[$checkpoint][0] ?? null) !== count($reached)) {
+                $writeHolds[$checkpoint] = [count($reached), $now];
+            }
+
+            $finished = 0;
+
+            foreach ($processes as $participantId => $process) {
+                if (! in_array($participantId, $reached, true) && ! $process->isRunning()) {
+                    $finished++;
+                }
+            }
+
+            $reason = match (true) {
+                count($reached) >= $plan->participants => 'all_reached',
+                count($reached) + $finished >= $plan->participants => 'others_finished',
+                $now - $writeHolds[$checkpoint][1] >= $waitNs => 'wait_ended',
+                default => null,
+            };
+
+            if ($reason !== null) {
+                $this->store->releaseCheckpoint($plan->runId, $checkpoint, [
+                    'reason' => $reason,
+                    'reached' => count($reached),
+                    'expected' => $plan->participants,
+                ]);
+                $released[$checkpoint] = true;
+            }
         }
     }
 

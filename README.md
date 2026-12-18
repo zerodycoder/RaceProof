@@ -118,6 +118,10 @@ Each worker reads the stock, then stops before its first query that updates
 `products` until all of them are there. See
 [checkpoints on a query](docs/checkpoints.md#checkpoints-on-a-query).
 
+Or call `holdBeforeWrites()` instead, and each worker stops before every write
+to a table it read earlier in the request, with no name or query text; see
+[holding before writes](docs/checkpoints.md#holding-before-writes).
+
 ## When it fails
 
 A failed assertion prints what each worker did and when, in milliseconds from

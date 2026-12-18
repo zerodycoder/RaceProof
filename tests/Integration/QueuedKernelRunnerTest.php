@@ -43,6 +43,20 @@ final class QueuedKernelRunnerTest extends TestCase
             'remaining_jobs' => 0,
         ], $evidence['query_checkpoint'], $context);
 
+        // Held before the counter write only, not before the queue's own
+        // reads and deletes of the jobs table.
+        self::assertSame([
+            'statuses' => ['204' => 3],
+            'counter' => 1,
+            'releases' => [[
+                'checkpoint' => 'write.queue_counters.1',
+                'reason' => 'all_reached',
+                'reached' => 3,
+                'expected' => 3,
+            ]],
+            'remaining_jobs' => 0,
+        ], $evidence['write_hold'], $context);
+
         foreach ($evidence['checkpointed']['participants'] as $participant) {
             self::assertSame('queue', $participant['execution'], $context);
             self::assertSame(1, $participant['attempts'], $context);

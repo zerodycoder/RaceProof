@@ -55,12 +55,22 @@ final class EngineFidelityTest extends TestCase
         self::assertSame(getenv('DB_DATABASE'), $evidence['database']);
         self::assertTrue($evidence['allowlist_enforced']);
         self::assertTrue($evidence['isolated_migration']);
-        self::assertCount(10, $evidence['scenarios']);
+        self::assertCount(11, $evidence['scenarios']);
         self::assertSame($iterations, $evidence['scenarios']['query_checkpoint']['expected']);
         self::assertSame($iterations, $evidence['scenarios']['query_checkpoint']['broken_passed']);
         self::assertSame([201 => 1, 409 => 1], $evidence['scenarios']['query_checkpoint']['fixed']);
         self::assertSame([201 => 1, 409 => 1], $evidence['scenarios']['query_checkpoint']['locked']);
         self::assertTrue($evidence['scenarios']['query_checkpoint']['held_inside_lock']['timed_out']);
+        self::assertSame($iterations, $evidence['scenarios']['write_hold']['expected']);
+        self::assertSame($iterations, $evidence['scenarios']['write_hold']['broken_passed']);
+        self::assertSame(
+            ['statuses' => [201 => 1, 409 => 1], 'releases' => []],
+            $evidence['scenarios']['write_hold']['fixed'],
+        );
+        self::assertSame(
+            ['statuses' => [201 => 1, 409 => 1], 'releases' => ['write.products.1 wait_ended']],
+            $evidence['scenarios']['write_hold']['locked'],
+        );
         self::assertSame(2, $evidence['scenarios']['queue_claim']['brokenQueueClaims']);
         self::assertSame(1, $evidence['scenarios']['queue_claim']['fixedQueueClaims']);
         self::assertSame([204 => 2], $evidence['scenarios']['queue_claim']['brokenQueue']['statuses']);

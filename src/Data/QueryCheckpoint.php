@@ -7,6 +7,7 @@ namespace RaceProof\Laravel\Data;
 use JsonSerializable;
 use RaceProof\Laravel\Exceptions\InvalidRacePlan;
 use RaceProof\Laravel\Support\Input;
+use RaceProof\Laravel\Support\SqlStatement;
 
 /**
  * A checkpoint that a worker reaches just before it runs the first query whose
@@ -27,7 +28,7 @@ final readonly class QueryCheckpoint implements JsonSerializable
         public string $checkpoint,
         public string $beforeQuery,
     ) {
-        $normalized = self::normalize($beforeQuery);
+        $normalized = SqlStatement::normalize($beforeQuery);
 
         if ($normalized === '') {
             throw new InvalidRacePlan("Checkpoint [{$checkpoint}] needs query text to match.");
@@ -53,7 +54,7 @@ final readonly class QueryCheckpoint implements JsonSerializable
 
     public function matches(string $sql): bool
     {
-        return preg_match($this->pattern, self::normalize($sql)) === 1;
+        return preg_match($this->pattern, SqlStatement::normalize($sql)) === 1;
     }
 
     /** @return array{checkpoint: string, before_query: string} */
@@ -63,12 +64,5 @@ final readonly class QueryCheckpoint implements JsonSerializable
             'checkpoint' => $this->checkpoint,
             'before_query' => $this->beforeQuery,
         ];
-    }
-
-    private static function normalize(string $sql): string
-    {
-        $unquoted = str_replace(['`', '"', '[', ']'], '', strtolower($sql));
-
-        return trim((string) preg_replace('/\s+/', ' ', $unquoted));
     }
 }

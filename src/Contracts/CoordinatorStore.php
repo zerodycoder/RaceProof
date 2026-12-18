@@ -49,7 +49,19 @@ interface CoordinatorStore
 
     public function checkpointCount(string $runId, string $checkpoint): int;
 
-    public function releaseCheckpoint(string $runId, string $checkpoint): void;
+    /**
+     * Names of the checkpoints any participant has reached, including the
+     * write holds that holdBeforeWrites() names at run time.
+     *
+     * @return list<string>
+     */
+    public function reachedCheckpoints(string $runId): array;
+
+    /** @return list<string> participant IDs, sorted */
+    public function participantsAt(string $runId, string $checkpoint): array;
+
+    /** @param array<string, bool|float|int|string|null> $data recorded with the release event */
+    public function releaseCheckpoint(string $runId, string $checkpoint, array $data = []): void;
 
     public function waitForCheckpoint(string $runId, string $checkpoint, int $timeoutMs): void;
 

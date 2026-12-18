@@ -67,6 +67,16 @@ checkpoint handler as `race_point()` before the first matching query of each.
 Laravel cannot remove those callbacks; they do nothing once the worker
 deactivates.
 
+With `write_hold_wait_ms` set, the same callback also reads each statement with
+`SqlStatement`: it records the tables a `SELECT` reads and, before an `INSERT`,
+`REPLACE`, `UPDATE` or `DELETE` on one of them, calls the handler with
+`write.<table>.<n>`, the worker's n-th held write to that table. Laravel's
+queue tables are skipped. These names are not registered, so the orchestrator
+finds them with `reachedCheckpoints()` and releases one when every participant
+has reached it or has stopped, or when its arrival count has not changed for
+the wait. The release event records which of the three it was. Unlike a
+registered checkpoint, a write hold is never reported as unreleased.
+
 A queue plan has the connection, the attempt policy and a participant-to-job
 class list. The job factory and job payloads stay in the parent.
 

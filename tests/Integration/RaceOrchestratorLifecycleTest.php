@@ -312,6 +312,94 @@ final class RaceOrchestratorLifecycleTest extends TestCase
         self::assertNotContains('checkpoint.unreleased', $this->eventTypes($result->timeline));
     }
 
+    public function test_a_write_hold_is_released_once_every_participant_reached_it(): void
+    {
+        $plan = $this->plan(runTimeoutMs: 1000, writeHoldWaitMs: 100);
+        $store = new LifecycleCoordinatorStore;
+        $store->ready = 2;
+        $store->participantsAtCheckpoint = ['write.products.1' => ['p1', 'p2']];
+        $processes = [
+            'p1' => new LifecycleWorkerProcess(running: false),
+            'p2' => new LifecycleWorkerProcess(running: false),
+        ];
+
+        $this->orchestrator($store, new LifecycleProcessFactory($processes), new SteppingClock)->run($plan);
+
+        self::assertSame(['write.products.1'], $store->releasedCheckpoints);
+        self::assertSame(
+            ['reason' => 'all_reached', 'reached' => 2, 'expected' => 2],
+            $store->releaseData['write.products.1'],
+        );
+    }
+
+    public function test_a_write_hold_is_released_when_the_others_have_finished(): void
+    {
+        $plan = $this->plan(runTimeoutMs: 1000, participants: 3, writeHoldWaitMs: 100);
+        $store = new LifecycleCoordinatorStore;
+        $store->ready = 3;
+        $store->participantsAtCheckpoint = ['write.products.1' => ['p2']];
+        $processes = [
+            'p1' => new LifecycleWorkerProcess(running: false),
+            // Still running: it is waiting at the hold.
+            'p2' => new LifecycleWorkerProcess(running: true, exitAfterStop: 143),
+            'p3' => new LifecycleWorkerProcess(running: false),
+        ];
+        $clock = new SteppingClock;
+        $store->clock = $clock;
+
+        $this->orchestrator($store, new LifecycleProcessFactory($processes), $clock)->run($plan);
+
+        self::assertSame(
+            ['reason' => 'others_finished', 'reached' => 1, 'expected' => 3],
+            $store->releaseData['write.products.1'],
+        );
+        self::assertSame(0, $store->releasedAtNs['write.products.1'], 'It waited although no one else could come.');
+    }
+
+    public function test_a_write_hold_waits_for_the_next_participant_before_it_is_released(): void
+    {
+        $plan = $this->plan(runTimeoutMs: 300, participants: 3, writeHoldWaitMs: 100);
+        $clock = new SteppingClock;
+        $store = new LifecycleCoordinatorStore;
+        $store->clock = $clock;
+        $store->ready = 3;
+        // p2 arrives 60 ms after p1, which starts the wait again; p3 never does,
+        // as a worker waiting for a lock the held worker keeps.
+        $store->arrivals = ['write.products.1' => ['p1' => 0, 'p2' => 60_000_000]];
+        $processes = [
+            'p1' => new LifecycleWorkerProcess(running: true, exitAfterStop: 143),
+            'p2' => new LifecycleWorkerProcess(running: true, exitAfterStop: 143),
+            'p3' => new LifecycleWorkerProcess(running: true, exitAfterStop: 143),
+        ];
+
+        $result = $this->orchestrator($store, new LifecycleProcessFactory($processes), $clock)->run($plan);
+
+        self::assertTrue($result->timedOut);
+        self::assertSame(['write.products.1'], $store->releasedCheckpoints);
+        self::assertSame(
+            ['reason' => 'wait_ended', 'reached' => 2, 'expected' => 3],
+            $store->releaseData['write.products.1'],
+        );
+        self::assertSame(160_000_000, $store->releasedAtNs['write.products.1']);
+    }
+
+    public function test_write_holds_are_left_alone_unless_the_race_holds_before_writes(): void
+    {
+        $plan = $this->plan(checkpoints: ['after-read'], runTimeoutMs: 1000);
+        $store = new LifecycleCoordinatorStore;
+        $store->ready = 2;
+        $store->checkpointReached = 2;
+        $store->participantsAtCheckpoint = ['write.products.1' => ['p1']];
+        $processes = [
+            'p1' => new LifecycleWorkerProcess(running: false),
+            'p2' => new LifecycleWorkerProcess(running: false),
+        ];
+
+        $this->orchestrator($store, new LifecycleProcessFactory($processes), new SteppingClock)->run($plan);
+
+        self::assertSame(['after-read'], $store->releasedCheckpoints);
+    }
+
     public function test_early_exit_is_bounded_and_all_other_workers_are_stopped_and_waited(): void
     {
         $plan = $this->plan();
@@ -626,16 +714,19 @@ final class RaceOrchestratorLifecycleTest extends TestCase
         int $spawnTimeoutMs = 10,
         int $runTimeoutMs = 10,
         array $queryCheckpoints = [],
+        int $participants = 2,
+        ?int $writeHoldWaitMs = null,
     ): RacePlan {
         return new RacePlan(
             runId: str_repeat('a', 32),
-            participants: 2,
+            participants: $participants,
             request: new RequestSpec('POST', '/checkout'),
             checkpoints: $checkpoints,
             spawnTimeoutMs: $spawnTimeoutMs,
             runTimeoutMs: $runTimeoutMs,
             pollIntervalMs: 1,
             queryCheckpoints: $queryCheckpoints,
+            writeHoldWaitMs: $writeHoldWaitMs,
         );
     }
 
@@ -677,6 +768,20 @@ final class LifecycleCoordinatorStore implements CoordinatorStore
 
     /** @var list<string> */
     public array $finishedRuns = [];
+
+    /** @var array<string, list<string>> participants at each reached checkpoint */
+    public array $participantsAtCheckpoint = [];
+
+    /** @var array<string, array<string, bool|float|int|string|null>> */
+    public array $releaseData = [];
+
+    /** @var array<string, int> */
+    public array $releasedAtNs = [];
+
+    /** @var array<string, array<string, int>> when each participant reaches a checkpoint, on */
+    public array $arrivals = [];
+
+    public ?RaceClock $clock = null;
 
     /** @var list<string> */
     public array $releasedCheckpoints = [];
@@ -748,9 +853,33 @@ final class LifecycleCoordinatorStore implements CoordinatorStore
         return $this->checkpointReached;
     }
 
-    public function releaseCheckpoint(string $runId, string $checkpoint): void
+    public function reachedCheckpoints(string $runId): array
+    {
+        return array_values(array_unique([
+            ...array_keys($this->participantsAtCheckpoint),
+            ...array_keys($this->arrivals),
+        ]));
+    }
+
+    public function participantsAt(string $runId, string $checkpoint): array
+    {
+        if (! isset($this->arrivals[$checkpoint])) {
+            return $this->participantsAtCheckpoint[$checkpoint] ?? [];
+        }
+
+        $now = $this->clock?->nowNs() ?? 0;
+
+        return array_keys(array_filter(
+            $this->arrivals[$checkpoint],
+            static fn (int $arrivedAtNs): bool => $arrivedAtNs <= $now,
+        ));
+    }
+
+    public function releaseCheckpoint(string $runId, string $checkpoint, array $data = []): void
     {
         $this->releasedCheckpoints[] = $checkpoint;
+        $this->releaseData[$checkpoint] = $data;
+        $this->releasedAtNs[$checkpoint] = $this->clock?->nowNs() ?? 0;
     }
 
     public function waitForCheckpoint(string $runId, string $checkpoint, int $timeoutMs): void {}
@@ -882,5 +1011,21 @@ final class LifecycleClock implements RaceClock
     public function sleepMilliseconds(int $milliseconds): void
     {
         $this->sleeps[] = $milliseconds;
+    }
+}
+
+/** Time moves only when the orchestrator sleeps, so waits are exact. */
+final class SteppingClock implements RaceClock
+{
+    private int $now = 0;
+
+    public function nowNs(): int
+    {
+        return $this->now;
+    }
+
+    public function sleepMilliseconds(int $milliseconds): void
+    {
+        $this->now += $milliseconds * 1_000_000;
     }
 }

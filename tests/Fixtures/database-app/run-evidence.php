@@ -514,6 +514,61 @@ $queryCheckpoint['held_inside_lock'] = [
 app(CoordinatorStore::class)->cleanup($heldInsideLock->runId);
 $scenarios['query_checkpoint'] = $queryCheckpoint;
 
+// holdBeforeWrites(): no race_point() in the code and no query text in the
+// test. The broken endpoint must oversell on every iteration. Held inside the
+// row lock, the locked fix must pass after the hold's wait, not time out.
+$writeHoldRun = static function (string $uri): array {
+    $result = race()
+        ->participants(2)
+        ->postJson($uri)
+        ->holdBeforeWrites()
+        ->run();
+
+    $result->assertAllFinished()
+        ->assertNoTimeouts()
+        ->assertNoWorkerFailures();
+
+    return [
+        'statuses' => $result->statuses(),
+        'releases' => array_map(
+            static fn ($event): string => $event->checkpoint.' '.(string) ($event->data['reason'] ?? ''),
+            $result->timeline?->ofType('checkpoint.released') ?? [],
+        ),
+    ];
+};
+$writeHold = ['expected' => $iterations, 'broken_passed' => 0];
+
+for ($iteration = 1; $iteration <= $iterations; $iteration++) {
+    resetCommerceState();
+    $run = $writeHoldRun('/api/query/oversell/broken');
+    evidenceStatuses($run['statuses'], [201 => 2], "write-hold/broken #{$iteration}");
+    evidenceAssert(
+        $run['releases'] === ['write.products.1 all_reached'],
+        "write-hold/broken #{$iteration}: released ".json_encode($run['releases'], JSON_THROW_ON_ERROR).'.',
+    );
+    $state = commerceState(false);
+    evidenceAssert($state['stock'] === -1 && $state['orders'] === 2, "write-hold/broken #{$iteration}: oversell was not reproduced.");
+    $writeHold['broken_passed']++;
+}
+
+resetCommerceState();
+$writeHold['fixed'] = $writeHoldRun('/api/query/oversell/fixed');
+$state = commerceState(true);
+evidenceStatuses($writeHold['fixed']['statuses'], [201 => 1, 409 => 1], 'write-hold/fixed');
+evidenceAssert($writeHold['fixed']['releases'] === [], 'write-hold/fixed: a write without a read before was held.');
+evidenceAssert($state['stock'] === 0 && $state['orders'] === 1, 'write-hold/fixed: inventory invariant failed.');
+
+resetCommerceState();
+$writeHold['locked'] = $writeHoldRun('/api/query/oversell/locked');
+$state = commerceState(true);
+evidenceStatuses($writeHold['locked']['statuses'], [201 => 1, 409 => 1], 'write-hold/locked');
+evidenceAssert(
+    $writeHold['locked']['releases'] === ['write.products.1 wait_ended'],
+    'write-hold/locked: released '.json_encode($writeHold['locked']['releases'], JSON_THROW_ON_ERROR).'.',
+);
+evidenceAssert($state['stock'] === 0 && $state['orders'] === 1, 'write-hold/locked: inventory invariant failed.');
+$scenarios['write_hold'] = $writeHold;
+
 $critical = ['expected' => $iterations, 'broken_passed' => 0, 'fixed_passed' => 0];
 
 for ($iteration = 1; $iteration <= $iterations; $iteration++) {

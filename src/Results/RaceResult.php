@@ -288,42 +288,7 @@ final readonly class RaceResult implements JsonSerializable
             return null;
         }
 
-        $ready = [];
-        $checkpoints = [];
-
-        foreach ($this->timeline->events as $event) {
-            if ($event->type === 'participant.ready' && $event->participantId !== null) {
-                $ready[$event->participantId] = true;
-            }
-
-            if ($event->checkpoint === null) {
-                continue;
-            }
-
-            $checkpoints[$event->checkpoint] ??= ['participants' => [], 'released' => false];
-
-            if ($event->type === 'checkpoint.reached' && $event->participantId !== null) {
-                $checkpoints[$event->checkpoint]['participants'][$event->participantId] = true;
-            }
-
-            if ($event->type === 'checkpoint.released') {
-                $checkpoints[$event->checkpoint]['released'] = true;
-            }
-        }
-
-        $summary = ['ready '.count($ready).'/'.$this->expectedParticipants];
-
-        foreach ($checkpoints as $checkpoint => $state) {
-            $summary[] = sprintf(
-                '%s %d/%d %s',
-                $checkpoint,
-                count($state['participants']),
-                $this->expectedParticipants,
-                $state['released'] ? 'released' : 'blocked',
-            );
-        }
-
-        return 'Coordination: '.implode('; ', $summary).'.';
+        return 'Coordination: '.CoordinationSummary::of($this->timeline, $this->expectedParticipants).'.';
     }
 
     /**
