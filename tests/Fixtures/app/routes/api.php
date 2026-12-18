@@ -60,3 +60,17 @@ Route::post('/participant-spec', function () {
         'bootstrap' => config('raceproof.fixture.bootstrap'),
     ]);
 });
+
+// Holds the request until the test writes a release file, so the test can act
+// while the race is still running.
+Route::post('/held', function () {
+    $hold = request()->string('hold')->toString();
+    touch($hold.'/'.getmypid().'.entered');
+    $deadline = microtime(true) + 30;
+
+    while (! is_file($hold.'/release') && microtime(true) < $deadline) {
+        usleep(10_000);
+    }
+
+    return response()->json(['released' => is_file($hold.'/release')]);
+});

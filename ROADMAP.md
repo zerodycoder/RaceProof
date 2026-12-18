@@ -17,8 +17,6 @@ something you need is missing, open an issue.
   it in a minor release after that.
 - Release the same checkpoint name more than once in a run, for a
   `race_point()` inside a loop or a retry.
-- `raceproof:clean` leaves runs that are still running alone. Today it deletes
-  them too.
 - An option to tell the JUnit report which statuses the test expects, so an
   expected 409 is not listed as a failure.
 

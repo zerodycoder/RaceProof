@@ -18,7 +18,22 @@ interface CoordinatorStore
 
     public function artifactReference(string $runId): string;
 
+    /**
+     * Creates the run and marks it running until finishRun() or cleanup().
+     */
     public function createRun(RacePlan $plan): void;
+
+    /**
+     * Whether the process that created the run still runs it. A run whose
+     * process died without finishing counts as not running.
+     */
+    public function isRunning(string $runId): bool;
+
+    /**
+     * Ends the running mark that createRun() set. The run's files stay until
+     * cleanup().
+     */
+    public function finishRun(string $runId): void;
 
     public function plan(string $runId): RacePlan;
 

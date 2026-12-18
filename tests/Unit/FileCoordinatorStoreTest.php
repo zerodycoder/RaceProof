@@ -169,6 +169,109 @@ final class FileCoordinatorStoreTest extends TestCase
         self::assertSame([], $store->retainedRunIds());
     }
 
+    public function test_a_run_is_running_from_creation_until_it_is_finished(): void
+    {
+        $owner = new FileCoordinatorStore($this->basePath);
+        $other = new FileCoordinatorStore($this->basePath);
+        $plan = new RacePlan(RunId::generate(), 2, new RequestSpec('POST', '/checkout'));
+        $lock = $this->basePath.'/'.$plan->runId.'.lock';
+
+        $owner->createRun($plan);
+
+        self::assertFileExists($lock);
+        self::assertTrue($owner->isRunning($plan->runId));
+        // Another store opens the lock file on its own, as raceproof:clean does.
+        self::assertTrue($other->isRunning($plan->runId));
+        self::assertSame([$plan->runId], $other->retainedRunIds());
+
+        $owner->finishRun($plan->runId);
+
+        self::assertFileDoesNotExist($lock);
+        self::assertFalse($owner->isRunning($plan->runId));
+        self::assertFalse($other->isRunning($plan->runId));
+        // Finishing keeps the evidence.
+        self::assertEquals($plan, $other->plan($plan->runId));
+        self::assertSame([$plan->runId], $other->retainedRunIds());
+
+        $owner->finishRun($plan->runId);
+        $other->finishRun($plan->runId);
+        self::assertSame([$plan->runId], $other->retainedRunIds());
+    }
+
+    public function test_cleanup_ends_the_run_and_removes_its_lock_file(): void
+    {
+        $store = new FileCoordinatorStore($this->basePath);
+        $plan = new RacePlan(RunId::generate(), 2, new RequestSpec('POST', '/checkout'));
+        $store->createRun($plan);
+
+        $store->cleanup($plan->runId);
+
+        self::assertDirectoryDoesNotExist($this->basePath.'/'.$plan->runId);
+        self::assertFileDoesNotExist($this->basePath.'/'.$plan->runId.'.lock');
+        self::assertFalse($store->isRunning($plan->runId));
+        self::assertSame([], $store->retainedRunIds());
+    }
+
+    public function test_runs_without_a_held_lock_are_not_running(): void
+    {
+        $store = new FileCoordinatorStore($this->basePath);
+        // A run kept by RaceProof 1.0, which had no lock files.
+        $kept = str_repeat('a', 32);
+        mkdir($this->basePath.'/'.$kept, 0700, true);
+        // A lock file left by a process that died before creating the run's directory.
+        $left = str_repeat('b', 32);
+        touch($this->basePath.'/'.$left.'.lock');
+        // Neither is a run.
+        touch($this->basePath.'/not-a-run.lock');
+        mkdir($this->basePath.'/'.str_repeat('c', 32).'.lock');
+
+        self::assertSame([$kept, $left], $store->retainedRunIds());
+        self::assertFalse($store->isRunning($kept));
+        self::assertFalse($store->isRunning($left));
+
+        $store->cleanup($left);
+
+        self::assertFileDoesNotExist($this->basePath.'/'.$left.'.lock');
+        self::assertSame([$kept], $store->retainedRunIds());
+    }
+
+    public function test_a_run_cannot_be_created_twice_while_it_runs(): void
+    {
+        $owner = new FileCoordinatorStore($this->basePath);
+        $other = new FileCoordinatorStore($this->basePath);
+        $plan = new RacePlan(RunId::generate(), 2, new RequestSpec('POST', '/checkout'));
+        $owner->createRun($plan);
+
+        try {
+            $other->createRun($plan);
+            self::fail('Expected the second creation to be refused.');
+        } catch (RaceProofException $exception) {
+            self::assertSame("RaceProof run [{$plan->runId}] is already running.", $exception->getMessage());
+        }
+
+        self::assertTrue($other->isRunning($plan->runId));
+        self::assertFileExists($this->basePath.'/'.$plan->runId.'.lock');
+    }
+
+    public function test_a_run_that_fails_to_be_created_is_not_left_running(): void
+    {
+        $store = new FileCoordinatorStore($this->basePath);
+        $plan = new RacePlan(RunId::generate(), 2, new RequestSpec('POST', '/checkout'));
+        // A directory where the plan goes makes writing the plan fail.
+        mkdir($this->basePath.'/'.$plan->runId.'/plan.json', 0700, true);
+
+        try {
+            $store->createRun($plan);
+            self::fail('Expected the plan write to fail.');
+        } catch (RaceProofException $exception) {
+            self::assertStringContainsString('Unable to publish RaceProof file', $exception->getMessage());
+        }
+
+        self::assertFalse($store->isRunning($plan->runId));
+        self::assertFileDoesNotExist($this->basePath.'/'.$plan->runId.'.lock');
+        self::assertSame([$plan->runId], $store->retainedRunIds());
+    }
+
     public function test_result_evidence_distinguishes_all_outcomes_and_sorts_participants(): void
     {
         $store = new FileCoordinatorStore($this->basePath);

@@ -46,6 +46,7 @@ final class RaceOrchestratorLifecycleTest extends TestCase
         self::assertNull($result->artifactPath);
         self::assertSame($plan, $store->createdPlan);
         self::assertSame([$plan->runId], $store->cleanedRuns);
+        self::assertSame([$plan->runId], $store->finishedRuns);
         self::assertSame(['after-read'], $store->releasedCheckpoints);
         self::assertSame(1, $store->releaseStartCalls);
         self::assertSame(['p1', 'p2'], array_map(
@@ -126,6 +127,7 @@ final class RaceOrchestratorLifecycleTest extends TestCase
 
         self::assertSame('/raceproof-artifacts/'.$plan->runId, $result->artifactPath);
         self::assertSame([], $store->cleanedRuns);
+        self::assertSame([$plan->runId], $store->finishedRuns);
         self::assertSame($store->timelineWarnings, $result->timeline?->warnings);
         self::assertNotContains('run.cleanup_started', $this->eventTypes($result->timeline));
     }
@@ -206,6 +208,7 @@ final class RaceOrchestratorLifecycleTest extends TestCase
 
         self::assertSame([], $store->releasedCheckpoints);
         self::assertSame([], $store->cleanedRuns);
+        self::assertSame([$plan->runId], $store->finishedRuns);
         self::assertSame(1, $processes['p1']->waitCalls);
         self::assertSame(1, $processes['p2']->waitCalls);
     }
@@ -574,6 +577,7 @@ final class RaceOrchestratorLifecycleTest extends TestCase
         }
 
         self::assertNull($store->createdPlan);
+        self::assertSame([], $store->finishedRuns);
         self::assertSame(0, $processes['p1']->startCalls);
         self::assertSame(0, $processes['p2']->startCalls);
     }
@@ -595,6 +599,7 @@ final class RaceOrchestratorLifecycleTest extends TestCase
         } finally {
             self::assertSame(1, $first->stopCalls);
             self::assertSame(1, $first->waitCalls);
+            self::assertSame([$plan->runId], $store->finishedRuns);
         }
     }
 
@@ -671,6 +676,9 @@ final class LifecycleCoordinatorStore implements CoordinatorStore
     public array $cleanedRuns = [];
 
     /** @var list<string> */
+    public array $finishedRuns = [];
+
+    /** @var list<string> */
     public array $releasedCheckpoints = [];
 
     /** @var list<TimelineEvent> */
@@ -698,6 +706,16 @@ final class LifecycleCoordinatorStore implements CoordinatorStore
     public function createRun(RacePlan $plan): void
     {
         $this->createdPlan = $plan;
+    }
+
+    public function isRunning(string $runId): bool
+    {
+        return $this->createdPlan !== null && $this->finishedRuns === [];
+    }
+
+    public function finishRun(string $runId): void
+    {
+        $this->finishedRuns[] = $runId;
     }
 
     public function plan(string $runId): RacePlan

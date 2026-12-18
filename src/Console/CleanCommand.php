@@ -12,7 +12,7 @@ final class CleanCommand extends Command
 {
     protected $signature = 'raceproof:clean';
 
-    protected $description = 'Remove retained RaceProof run artifacts';
+    protected $description = 'Remove retained RaceProof run artifacts, except runs that are still running';
 
     public function __construct(
         private readonly Container $container,
@@ -22,15 +22,26 @@ final class CleanCommand extends Command
 
     public function handle(): int
     {
-        $count = 0;
+        $removed = 0;
+        $running = 0;
         $store = $this->container->make(CoordinatorStore::class);
 
         foreach ($store->retainedRunIds() as $runId) {
+            if ($store->isRunning($runId)) {
+                $running++;
+
+                continue;
+            }
+
             $store->cleanup($runId);
-            $count++;
+            $removed++;
         }
 
-        $this->components->info("Removed {$count} RaceProof run(s).");
+        $this->components->info("Removed {$removed} RaceProof run(s).");
+
+        if ($running > 0) {
+            $this->components->info("Kept {$running} run(s) that are still running.");
+        }
 
         return self::SUCCESS;
     }

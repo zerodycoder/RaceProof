@@ -31,6 +31,15 @@ A run directory holds `plan.json`, `start.release`, `timeline.jsonl`,
 `participants/pN.ready`, `participants/pN.result.json`,
 `checkpoints/<name>/pN.reached` and `checkpoints/<name>/release`.
 
+Next to the directory, `<run-id>.lock` marks the run as running. The parent
+creates it and takes an exclusive `flock()` before it creates the directory,
+and deletes it when the run finishes or is cleaned up. `raceproof:clean` skips
+a run whose lock it cannot take. The operating system drops the lock when the
+parent process dies, so a crashed run counts as finished. A lock file without
+a directory is the leftover of such a crash and is listed as a run, so
+`raceproof:clean` removes it. On a file system without file locks the run goes
+ahead without the mark, as in 1.0.
+
 - Run IDs are random 128-bit lowercase hex. The parent generates participant IDs
   `p1` to `p100`; overrides are keyed by them.
 - Checkpoint names match `[A-Za-z0-9][A-Za-z0-9._-]{0,127}`.
