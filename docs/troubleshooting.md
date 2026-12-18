@@ -99,6 +99,14 @@ A checkpoint after a lock is taken times out the same way: the worker holding
 the lock waits at the checkpoint and the others wait for the lock. Move it
 before the lock; see [checkpoints and locks](checkpoints.md#checkpoints-and-locks).
 
+With `holdBeforeWrites()` no hold fails the run: a hold not every worker
+reaches ends after its wait. If broken code passes anyway, read the
+`Coordination:` line of the report. `no write to a table read before was held`
+means the endpoint wrote nothing to a table it read first; a hold `released
+when no other participant came` on broken code means the workers reached it
+further apart than the wait. See
+[holding before writes](checkpoints.md#holding-before-writes).
+
 ## Workers do not see the same data
 
 If the test sees rows and the workers do not, an open transaction or a
@@ -135,9 +143,11 @@ job.
 ## Limits
 
 RaceProof holds workers at the start and at checkpoints. After release, the
-operating system and the database decide the order. It cannot find races on its
-own, replay an exact schedule, or prove that a race does not exist. It is a tool
-for regression tests, not for load tests or benchmarks.
+operating system and the database decide the order. It does not search an
+application for races: it runs the requests and jobs you give it, and
+`holdBeforeWrites()` only finds read-then-write points in the database inside
+them. It cannot replay an exact schedule or prove that a race does not exist.
+It is a tool for regression tests, not for load tests or benchmarks.
 
 All workers run on the machine that runs the test and share one local run
 directory. If the host dies during a run, remove what is left with

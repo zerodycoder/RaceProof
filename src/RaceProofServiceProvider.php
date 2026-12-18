@@ -52,6 +52,7 @@ final class RaceProofServiceProvider extends ServiceProvider
             $this->app->make('db'),
             $this->app->make('events'),
             $this->app->make(RacePoint::class),
+            $this->app->make(Config::class),
         ));
         $this->app->singleton(RaceClock::class, SystemRaceClock::class);
         $this->app->singleton(WorkerProcessFactory::class, SymfonyWorkerProcessFactory::class);

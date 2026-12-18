@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `holdBeforeWrites()` holds every worker before each insert, update or delete
+  on a table it read earlier in the same request or job, with no
+  `race_point()` call or query text. A hold is released when every worker
+  reaches it or has finished, or when no other worker arrives within a wait
+  (one second by default), so code that serializes the workers with a lock
+  still passes. The failure report names the holds (`write.products.1`) and
+  says when one ended after its wait or nothing was held. Additive; see
+  [holding before writes](docs/checkpoints.md#holding-before-writes).
 - `raceproof:clean` leaves runs that are still running alone and says how many
   it kept. Before, it also deleted the files of a race that was running in
   another process, such as a parallel CI job, and that race then failed with

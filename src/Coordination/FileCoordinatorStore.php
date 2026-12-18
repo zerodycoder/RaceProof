@@ -119,7 +119,7 @@ final class FileCoordinatorStore implements CoordinatorStore
                 'participants' => $plan->participants,
                 'checkpoint_count' => count($plan->checkpoints),
                 'participant_override_count' => count($plan->participantSpecs),
-            ]));
+            ] + ($plan->writeHoldWaitMs === null ? [] : ['write_hold_wait_ms' => $plan->writeHoldWaitMs])));
         } catch (Throwable $exception) {
             $this->finishRun($plan->runId);
 
@@ -234,13 +234,41 @@ final class FileCoordinatorStore implements CoordinatorStore
         return count(glob($this->checkpointDirectory($runId, $checkpoint).'/*.reached') ?: []);
     }
 
-    public function releaseCheckpoint(string $runId, string $checkpoint): void
+    public function reachedCheckpoints(string $runId): array
+    {
+        $names = array_map(
+            basename(...),
+            glob($this->runDirectory($runId).'/checkpoints/*', GLOB_ONLYDIR) ?: [],
+        );
+        sort($names, SORT_STRING);
+
+        return $names;
+    }
+
+    public function participantsAt(string $runId, string $checkpoint): array
+    {
+        $participants = array_map(
+            static fn (string $path): string => basename($path, '.reached'),
+            glob($this->checkpointDirectory($runId, $checkpoint).'/*.reached') ?: [],
+        );
+        sort($participants, SORT_STRING);
+
+        return $participants;
+    }
+
+    public function releaseCheckpoint(string $runId, string $checkpoint, array $data = []): void
     {
         $directory = $this->checkpointDirectory($runId, $checkpoint);
         $releasedAt = Clock::nowNs();
         $this->makeDirectory($directory);
         $this->atomicWrite($directory.'/release', (string) $releasedAt);
-        $this->recordEvent(TimelineEvent::make($runId, 'checkpoint.released', checkpoint: $checkpoint, occurredAtNs: $releasedAt));
+        $this->recordEvent(TimelineEvent::make(
+            $runId,
+            'checkpoint.released',
+            checkpoint: $checkpoint,
+            data: $data,
+            occurredAtNs: $releasedAt,
+        ));
     }
 
     public function waitForCheckpoint(string $runId, string $checkpoint, int $timeoutMs): void

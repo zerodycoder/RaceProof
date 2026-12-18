@@ -79,7 +79,10 @@ values. The types are `run.created`, `run.spawn_timed_out`, `run.timed_out`,
 `participant.bootstrap_failed`, `participant.ready`, `participant.finished`,
 `participant.early_exit`, `participant.exited`, `barrier.start_released`,
 `checkpoint.reached`, `checkpoint.released` and `checkpoint.unreleased`
-(`data.reached` of `data.expected` participants reached it). Queue races add
+(`data.reached` of `data.expected` participants reached it). The release of a
+[write hold](checkpoints.md#holding-before-writes) has `data.reason`:
+`all_reached`, `others_finished` or `wait_ended`, and `run.created` has
+`data.write_hold_wait_ms` when the race holds before writes. Queue races add
 `queue.job_reserved`, `queue.participant_started`, `queue.attempt_started`,
 `queue.attempt_failed`, `queue.attempt_completed`, `queue.participant_completed`
 and `queue.reservation_timed_out`.

@@ -76,6 +76,58 @@ without stopping. Choose the query right after the read that can go stale,
 usually the write that depends on it. A name holds one query: registering it
 again with different text throws `InvalidRacePlan`.
 
+## Holding before writes
+
+Added in 1.1. `holdBeforeWrites()` needs neither a `race_point()` call nor
+query text:
+
+```php
+race()
+    ->participants(5)
+    ->postJson('/api/checkout', ['product_id' => $product->id])
+    ->holdBeforeWrites()
+    ->run();
+```
+
+Each worker notes the tables it reads. Before each insert, update or delete on
+a table it read earlier in the same request or job, it stops until the other
+workers reach the same write. That is where a read-then-write race happens: the
+read goes stale while the others write. The holds are named after the table
+and counted: `write.products.1` is a worker's first held write to `products`,
+`write.products.2` its second.
+
+A hold is released when every worker has reached it or has finished, or when no
+other worker has arrived for one second. The wait keeps correct code passing.
+With a lock, the worker holding it is held before its write, and the others
+wait for the lock and never get there. After the wait it goes on, and the race
+runs as it would without RaceProof. The failure report shows that hold as
+`released when no other participant came`.
+
+To change the wait, pass it in milliseconds, for example
+`holdBeforeWrites(waitMs: 300)`. It must be at least 10 and shorter than the run
+timeout. A worker that gets to a write more than the wait after the others is
+too late: they have gone on, and the run may miss the race. Keep the wait well
+above the time a request takes to reach its write.
+
+What counts:
+
+- Reads are `SELECT` statements, `lockForUpdate()` reads included, with tables
+  taken from `FROM` and `JOIN`. Writes are `INSERT`, `REPLACE`, `UPDATE` and
+  `DELETE`. Schema prefixes are ignored.
+- A write to a table the worker did not read first is not held, such as an
+  atomic `where('stock', '>', 0)->decrement('stock')`. When nothing was held,
+  the failure report says `no write to a table read before was held`.
+- Laravel's own reads and writes count too, such as Sanctum updating a token's
+  `last_used_at`, or a database session or cache store. Those holds release as
+  soon as every worker reaches them. The tables of the database queue, failed
+  jobs and job batches are left out.
+- Races outside the database are not seen: cache values, files, or calls to
+  other services. Use `race_point()` for those.
+- Queries in the test itself and in bootstrap classes are not held.
+
+It can be combined with `releaseWhenAllReach()`. While a race holds before
+writes, a registered checkpoint name cannot start with `write.`.
+
 ## Checkpoints and locks
 
 Keep a checkpoint out of code that holds a lock. A worker that reaches it after
@@ -99,7 +151,8 @@ DB::transaction(function () use ($id) {
 
 With a query checkpoint, choose the locked read instead of the write that
 follows it, for example `beforeQuery: 'from products'` when that is the first
-query that reads the table.
+query that reads the table. [Holding before writes](#holding-before-writes)
+does not time out here: the hold ends after its wait.
 
 A checkpoint before the lock does not force the read-then-write overlap the way
 one right after the read does. If the lock is removed later, the workers still start the

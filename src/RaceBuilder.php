@@ -55,6 +55,8 @@ final class RaceBuilder
     /** @var list<QueryCheckpoint> */
     private array $queryCheckpoints = [];
 
+    private ?int $writeHoldWaitMs = null;
+
     /** @var (Closure(string): mixed)|null */
     private ?Closure $queueJobFactory = null;
 
@@ -227,6 +229,21 @@ final class RaceBuilder
         return $this;
     }
 
+    /**
+     * Hold every participant before each write to a table it read earlier in
+     * the same request or job, where a read-then-write race happens, without
+     * a race_point() call or query text. A hold is released when every
+     * participant reaches it or has finished, or when no other participant
+     * arrives within $waitMs, so code that serializes the participants with a
+     * lock still passes.
+     */
+    public function holdBeforeWrites(int $waitMs = 1000): self
+    {
+        $this->writeHoldWaitMs = $waitMs;
+
+        return $this;
+    }
+
     public function run(): RaceResult
     {
         if ($this->queueJobFactory !== null) {
@@ -265,6 +282,7 @@ final class RaceBuilder
                     participantSpecs: $this->participantSpecs,
                     queue: $preparedQueue,
                     queryCheckpoints: $this->queryCheckpoints,
+                    writeHoldWaitMs: $this->writeHoldWaitMs,
                 ),
             );
         }
@@ -292,6 +310,7 @@ final class RaceBuilder
             bootstrap: $this->bootstrap,
             participantSpecs: $this->participantSpecs,
             queryCheckpoints: $this->queryCheckpoints,
+            writeHoldWaitMs: $this->writeHoldWaitMs,
         );
 
         return $this->orchestrator->run($plan);

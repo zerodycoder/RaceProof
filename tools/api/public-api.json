@@ -31,6 +31,7 @@
         "final class RaceProof\\Laravel\\RaceBuilder",
         "method RaceProof\\Laravel\\RaceBuilder::actingAs(Illuminate\\Database\\Eloquent\\Model $user, string $guard = 'web'): self",
         "method RaceProof\\Laravel\\RaceBuilder::forParticipant(string $participantId, Closure $configure): self",
+        "method RaceProof\\Laravel\\RaceBuilder::holdBeforeWrites(int $waitMs = 1000): self",
         "method RaceProof\\Laravel\\RaceBuilder::participants(int $participants): self",
         "method RaceProof\\Laravel\\RaceBuilder::postJson(string $uri, array $payload = []): self",
         "method RaceProof\\Laravel\\RaceBuilder::queue(Closure $jobFactory, string $connection = 'default'): self",

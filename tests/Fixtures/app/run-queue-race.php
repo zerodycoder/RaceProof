@@ -179,8 +179,32 @@ $queryCheckpoint = [
     'remaining_jobs' => DB::connection('queue_sqlite')->table('jobs')->count(),
 ];
 
+// No checkpoint name or query text either: holdBeforeWrites() holds every job
+// before its update, because the job read queue_counters before.
+DB::table('queue_counters')->where('id', 1)->update(['value' => 0]);
+
+$writeHeld = race()
+    ->participants(3)
+    ->queue(
+        static fn (string $participantId): StaleCounterQueueJob => new StaleCounterQueueJob($participantId),
+        'raceproof_database',
+    )
+    ->holdBeforeWrites()
+    ->run();
+
+$writeHold = [
+    'statuses' => $writeHeld->statuses(),
+    'counter' => (int) DB::table('queue_counters')->where('id', 1)->value('value'),
+    'releases' => array_map(
+        static fn ($event): array => ['checkpoint' => $event->checkpoint] + $event->data,
+        $writeHeld->timeline?->ofType('checkpoint.released') ?? [],
+    ),
+    'remaining_jobs' => DB::connection('queue_sqlite')->table('jobs')->count(),
+];
+
 echo json_encode([
     'query_checkpoint' => $queryCheckpoint,
+    'write_hold' => $writeHold,
     'timelines' => $timelines,
     'checkpointed' => $checkpointed,
     'retried' => $retried,
