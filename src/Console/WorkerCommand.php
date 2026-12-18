@@ -12,6 +12,7 @@ use RaceProof\Laravel\Data\ParticipantContext;
 use RaceProof\Laravel\Data\ParticipantResult;
 use RaceProof\Laravel\Data\TimelineEvent;
 use RaceProof\Laravel\Execution\ParticipantBootstrapRunner;
+use RaceProof\Laravel\Execution\QueryCheckpoints;
 use RaceProof\Laravel\Execution\RaceContext;
 use RaceProof\Laravel\RacePoint;
 use RaceProof\Laravel\Support\EnvironmentGuard;
@@ -35,6 +36,7 @@ final class WorkerCommand extends Command
         private readonly SensitiveDataRedactor $redactor,
         private readonly ParticipantBootstrapRunner $bootstrapRunner,
         private readonly RacePoint $checkpointHandler,
+        private readonly QueryCheckpoints $queryCheckpoints,
         private readonly Container $container,
     ) {
         parent::__construct();
@@ -96,6 +98,7 @@ final class WorkerCommand extends Command
             $store->markReady($runId, $participantId);
             $store->waitForStart($runId, $plan->spawnTimeoutMs);
             $activation = Checkpoint::activate($this->checkpointHandler);
+            $this->queryCheckpoints->activate($plan);
             $result = $this->executor->execute($plan, $participantContext);
             $store->storeResult($result);
 
@@ -120,6 +123,8 @@ final class WorkerCommand extends Command
 
             return self::FAILURE;
         } finally {
+            $this->queryCheckpoints->deactivate();
+
             if ($activation instanceof CheckpointActivation && Checkpoint::active()) {
                 Checkpoint::deactivate($activation);
             }

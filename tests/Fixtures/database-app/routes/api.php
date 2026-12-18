@@ -46,6 +46,7 @@ require dirname(__DIR__, 4).'/examples/overselling/routes.php';
 require dirname(__DIR__, 4).'/examples/coupon-redemption/routes.php';
 require dirname(__DIR__, 4).'/examples/wallet-debit/routes.php';
 require dirname(__DIR__, 4).'/examples/quote-acceptance/routes.php';
+require dirname(__DIR__, 2).'/routes/query-checkpoints.php';
 
 Route::post('/exchange/market-buy', function (): JsonResponse {
     $participant = raceproofEvidenceParticipant();

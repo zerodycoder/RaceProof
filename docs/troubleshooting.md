@@ -90,6 +90,11 @@ on that path, or the participants left the route before it: the statuses in
 the report show where they stopped. When only some of them leave early, the
 ones at the checkpoint wait there until the run times out.
 
+For a query checkpoint the message names the query text. If no worker reached
+it, compare that text with the SQL the endpoint runs, for example from
+`DB::listen()` or Telescope; see
+[checkpoints on a query](checkpoints.md#checkpoints-on-a-query).
+
 A checkpoint after a lock is taken times out the same way: the worker holding
 the lock waits at the checkpoint and the others wait for the lock. Move it
 before the lock; see [checkpoints and locks](checkpoints.md#checkpoints-and-locks).

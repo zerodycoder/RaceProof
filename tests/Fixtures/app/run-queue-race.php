@@ -11,6 +11,7 @@ use RaceProof\Laravel\Exceptions\RaceExecutionFailed;
 use RaceProof\Laravel\Tests\Fixtures\Jobs\CheckpointedQueueJob;
 use RaceProof\Laravel\Tests\Fixtures\Jobs\ExhaustedQueueJob;
 use RaceProof\Laravel\Tests\Fixtures\Jobs\RetryOnceQueueJob;
+use RaceProof\Laravel\Tests\Fixtures\Jobs\StaleCounterQueueJob;
 
 foreach ([
     'APP_ENV' => 'testing',
@@ -59,6 +60,10 @@ Schema::create('queue_results', function (Blueprint $table): void {
 Schema::create('queue_attempts', function (Blueprint $table): void {
     $table->string('participant_id')->primary();
     $table->unsignedInteger('attempts')->default(0);
+});
+Schema::create('queue_counters', function (Blueprint $table): void {
+    $table->id();
+    $table->unsignedInteger('value');
 });
 
 config()->set('raceproof.runner.cleanup_successful_runs', true);
@@ -150,7 +155,32 @@ try {
     app(CoordinatorStore::class)->cleanup($exception->result->runId);
 }
 
+// No race_point() in the job: every worker is held just before its update,
+// after its read, so all of them write back the same stale value.
+DB::table('queue_counters')->insert(['id' => 1, 'value' => 0]);
+
+$queryCheckpointed = race()
+    ->participants(3)
+    ->queue(
+        static fn (string $participantId): StaleCounterQueueJob => new StaleCounterQueueJob($participantId),
+        'raceproof_database',
+    )
+    ->releaseWhenAllReach('counter-write', beforeQuery: 'update queue_counters')
+    ->run();
+
+$queryCheckpoint = [
+    'statuses' => $queryCheckpointed->statuses(),
+    'counter' => (int) DB::table('queue_counters')->where('id', 1)->value('value'),
+    'reached' => count(array_filter(
+        $queryCheckpointed->timeline?->ofType('checkpoint.reached') ?? [],
+        static fn ($event): bool => $event->checkpoint === 'counter-write',
+    )),
+    'released' => count($queryCheckpointed->timeline?->ofType('checkpoint.released') ?? []),
+    'remaining_jobs' => DB::connection('queue_sqlite')->table('jobs')->count(),
+];
+
 echo json_encode([
+    'query_checkpoint' => $queryCheckpoint,
     'timelines' => $timelines,
     'checkpointed' => $checkpointed,
     'retried' => $retried,

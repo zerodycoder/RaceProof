@@ -51,6 +51,13 @@ bootstrap and merge headers and cookies. The parent runs each `forParticipant()`
 callback at once and only its validated JSON result goes into `plan.json`.
 Workers pick their spec by participant ID.
 
+A plan can also list query checkpoints: a registered checkpoint name and the
+query text to match. After START, `QueryCheckpoints` adds a `beforeExecuting`
+callback to every database connection, open or opened later, and calls the same
+checkpoint handler as `race_point()` before the first matching query of each.
+Laravel cannot remove those callbacks; they do nothing once the worker
+deactivates.
+
 A queue plan has the connection, the attempt policy and a participant-to-job
 class list. The job factory and job payloads stay in the parent.
 

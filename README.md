@@ -103,6 +103,21 @@ them reaching `checkout-read`, for example because the call was removed,
 `run()` throws instead of passing without a race. See
 [checkpoints](docs/checkpoints.md).
 
+From 1.1, a checkpoint can also sit just before a query, with no change to the
+application:
+
+```php
+$result = race()
+    ->participants(5)
+    ->postJson('/api/checkout', ['product_id' => $product->id])
+    ->releaseWhenAllReach('stock-write', beforeQuery: 'update products')
+    ->run();
+```
+
+Each worker reads the stock, then stops before its first query that updates
+`products` until all of them are there. See
+[checkpoints on a query](docs/checkpoints.md#checkpoints-on-a-query).
+
 ## When it fails
 
 A failed assertion prints what each worker did and when, in milliseconds from

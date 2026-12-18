@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `releaseWhenAllReach()` takes an optional `beforeQuery` argument. Each worker
+  then stops just before its first query whose SQL contains that text, so a
+  race can be set up without a `race_point()` call in the application. An
+  unreleased query checkpoint names its query text in the failure. Additive;
+  see [checkpoints on a query](docs/checkpoints.md#checkpoints-on-a-query).
+
 ## [1.0.1] - 2026-12-13
 
 Two fixes for race tests that passed without racing. Tests that passed only
