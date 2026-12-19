@@ -25,8 +25,8 @@ registered with releaseWhenAllReach().`). In an HTTP race, Laravel's exception
 handler renders that like any other exception, usually as a 500 response.
 
 Put the checkpoint right after the read whose value can go stale and before the
-write that depends on it. If a participant returns or throws before the
-checkpoint, the others wait until the run timeout (`raceproof.runner.run_timeout_ms`,
+write that depends on it; see [where to put a checkpoint](#where-to-put-a-checkpoint).
+If a participant returns or throws before the checkpoint, the others wait until the run timeout (`raceproof.runner.run_timeout_ms`,
 15 seconds by default). `race_point()` takes an optional second argument, a
 timeout in milliseconds for that checkpoint. Names may contain letters, digits,
 `.`, `_` and `-`. After release, the operating system and the database decide
@@ -43,6 +43,38 @@ artifacts. That catches a `race_point()` call that was removed or moved off the
 path, which would otherwise pass without racing. If some workers reached the
 checkpoint and are still waiting there, the run times out instead, and
 `assertAllFinished()` and `assertNoTimeouts()` fail.
+
+## Where to put a checkpoint
+
+Good places:
+
+- Right after the read whose value can go stale and before the write that
+  depends on it, such as the stock, balance or coupon count the code checks.
+- In the action, controller or job that owns that read and write, so only the
+  races for that flow pass through it.
+- Before a lock is taken, when the code uses one. See
+  [checkpoints and locks](#checkpoints-and-locks).
+
+Places to avoid:
+
+- Code that holds a lock, such as a `lockForUpdate()` read inside a transaction
+  or a held `Cache::lock()`. The run times out even when the code is correct.
+- Shared code that many requests or jobs pass through: middleware, a base
+  controller, a model event, a global helper. A worker that reaches a name its
+  race did not register throws `InvalidRacePlan`, so every race test through
+  that code would have to register the name.
+- A branch that not every participant takes, or code after an early return.
+  The workers that get there wait for the others until the run timeout.
+- A loop, or a job that is retried, when the overlap should happen on a later
+  pass. A name releases once per run, so only the first pass meets.
+- A checkpoint that no test registers any more. It does nothing, but it reads
+  as if a test covered that code. Remove the call together with its last test.
+
+Outside a race a checkpoint costs a function call and a null check (see
+[what a checkpoint does in production](#what-a-checkpoint-does-in-production)),
+so a busy code path is not a problem by itself. To keep the application code
+unchanged, use a [checkpoint on a query](#checkpoints-on-a-query) or
+[hold before writes](#holding-before-writes) instead.
 
 ## Checkpoints on a query
 
