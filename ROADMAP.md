@@ -15,13 +15,13 @@ something you need is missing, open an issue.
   ends on 31 December 2026, and the
   [versioning policy](docs/maintainers/api-and-versioning.md) allows dropping
   it in a minor release after that.
+
+## Later
+
 - Release the same checkpoint name more than once in a run, for a
   `race_point()` inside a loop or a retry.
 - An option to tell the JUnit report which statuses the test expects, so an
   expected 409 is not listed as a failure.
-
-## Later
-
 - Control over the order in which workers continue after a checkpoint. Today
   the operating system and the database decide it; see the
   [limits](docs/troubleshooting.md#limits).

@@ -65,6 +65,13 @@ final class QueueSpecTest extends TestCase
             ),
             static fn () => new RacePlan(
                 str_repeat('a', 32),
+                2,
+                null,
+                participantSpecs: ['p1' => new ParticipantSpec(method: 'GET', uri: '/checkout')],
+                queue: $queue,
+            ),
+            static fn () => new RacePlan(
+                str_repeat('a', 32),
                 3,
                 null,
                 queue: $queue,

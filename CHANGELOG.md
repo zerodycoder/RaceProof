@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `getJson()`, `putJson()`, `patchJson()` and `deleteJson()` send a race's
+  request with that method; before, only `postJson()` existed. Inside
+  `forParticipant()`, all five give one participant its own request, so two
+  actions can race each other, such as paying and cancelling one order.
+  Additive; see
+  [different requests per participant](docs/writing-tests.md#different-requests-per-participant).
 - `holdBeforeWrites()` holds every worker before each insert, update or delete
   on a table it read earlier in the same request or job, with no
   `race_point()` call or query text. A hold is released when every worker

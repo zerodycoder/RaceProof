@@ -82,19 +82,33 @@ final class RaceBuilder
         return $this;
     }
 
+    public function getJson(string $uri): self
+    {
+        return $this->sendJson('GET', $uri);
+    }
+
     /** @param array<string, mixed> $payload */
     public function postJson(string $uri, array $payload = []): self
     {
-        if ($this->queueJobFactory !== null) {
-            throw new InvalidRacePlan('A race cannot define both an HTTP request and queue jobs.');
-        }
+        return $this->sendJson('POST', $uri, $payload);
+    }
 
-        $this->method = 'POST';
-        $this->uri = $uri;
-        $this->payload = $payload;
-        $this->json = true;
+    /** @param array<string, mixed> $payload */
+    public function putJson(string $uri, array $payload = []): self
+    {
+        return $this->sendJson('PUT', $uri, $payload);
+    }
 
-        return $this;
+    /** @param array<string, mixed> $payload */
+    public function patchJson(string $uri, array $payload = []): self
+    {
+        return $this->sendJson('PATCH', $uri, $payload);
+    }
+
+    /** @param array<string, mixed> $payload */
+    public function deleteJson(string $uri, array $payload = []): self
+    {
+        return $this->sendJson('DELETE', $uri, $payload);
     }
 
     /** @param array<string, string> $headers */
@@ -149,7 +163,7 @@ final class RaceBuilder
         $configure($participant);
         $spec = $participant->spec();
 
-        if ($this->queueJobFactory !== null && ! $this->queueCompatible($spec)) {
+        if ($this->queueJobFactory !== null && ! $spec->configuresBootstrapOnly()) {
             throw new InvalidRacePlan('Queue participant overrides may configure bootstrap only.');
         }
 
@@ -175,7 +189,7 @@ final class RaceBuilder
         }
 
         foreach ($this->participantSpecs as $spec) {
-            if (! $this->queueCompatible($spec)) {
+            if (! $spec->configuresBootstrapOnly()) {
                 throw new InvalidRacePlan('Queue participant overrides may configure bootstrap only.');
             }
         }
@@ -316,6 +330,21 @@ final class RaceBuilder
         return $this->orchestrator->run($plan);
     }
 
+    /** @param array<string, mixed> $payload */
+    private function sendJson(string $method, string $uri, array $payload = []): self
+    {
+        if ($this->queueJobFactory !== null) {
+            throw new InvalidRacePlan('A race cannot define both an HTTP request and queue jobs.');
+        }
+
+        $this->method = $method;
+        $this->uri = $uri;
+        $this->payload = $payload;
+        $this->json = true;
+
+        return $this;
+    }
+
     private function queryCheckpointFor(string $checkpoint): ?QueryCheckpoint
     {
         foreach ($this->queryCheckpoints as $queryCheckpoint) {
@@ -332,13 +361,5 @@ final class RaceBuilder
         if ($this->queueJobFactory !== null) {
             throw new InvalidRacePlan('Request authentication and transport options are unavailable in queue races.');
         }
-    }
-
-    private function queueCompatible(ParticipantSpec $spec): bool
-    {
-        return $spec->payload === null
-            && $spec->headers === []
-            && $spec->cookies === []
-            && $spec->auth === null;
     }
 }
