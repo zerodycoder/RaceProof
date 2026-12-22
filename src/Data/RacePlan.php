@@ -110,15 +110,7 @@ final readonly class RacePlan implements JsonSerializable
                 );
             }
 
-            if (
-                $queue !== null
-                && (
-                    $spec->payload !== null
-                    || $spec->headers !== []
-                    || $spec->cookies !== []
-                    || $spec->auth !== null
-                )
-            ) {
+            if ($queue !== null && ! $spec->configuresBootstrapOnly()) {
                 throw new InvalidRacePlan(
                     'Queue participant overrides may configure bootstrap only.',
                 );

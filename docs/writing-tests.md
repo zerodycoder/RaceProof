@@ -70,7 +70,9 @@ it('prevents overselling', function (): void {
   show that the data is right.
 
 `participants()` takes 2 to 100 and defaults to `raceproof.runner.participants`
-(5). Participants are named `p1` to `pN`. Requests are sent with `postJson()`.
+(5). Participants are named `p1` to `pN`. Send the request with `postJson()`, or
+from 1.1 with `getJson()`, `putJson()`, `patchJson()` or `deleteJson()`. The URI
+starts with `/`; put a query string in it. `getJson()` takes no payload.
 
 ## Assertions
 
@@ -115,6 +117,31 @@ $result = race()
         ->withHeaders(['X-Tenant' => 'south']))
     ->run();
 ```
+
+From 1.1, a participant can also send its own request, for a race between two
+actions, such as paying an order while it is cancelled:
+
+```php
+$result = race()
+    ->participants(2)
+    ->postJson("/api/orders/{$order->id}/pay")
+    ->forParticipant('p2', fn (ParticipantBuilder $participant) => $participant
+        ->deleteJson("/api/orders/{$order->id}"))
+    ->holdBeforeWrites()
+    ->run();
+
+$result->assertExactlySuccessful(1);
+```
+
+`getJson()`, `postJson()`, `putJson()`, `patchJson()` and `deleteJson()` replace
+the method, the URI and the payload for that participant; without a payload it
+sends an empty one, not the default. Headers, cookies, login and bootstrap still
+come from the race. The race itself needs a request too, for the participants
+without their own. A checkpoint named in `releaseWhenAllReach()` has to be
+reached by every participant, so put it in both endpoints.
+`holdBeforeWrites()` needs no change: both are held before they write a table
+they read. Compare the outcome per participant with
+`$result->participant('p2')`.
 
 `withPayload()` replaces the whole default payload, even with `[]`.
 `withHeaders()` and `withCookies()` merge over the defaults by name.

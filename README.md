@@ -5,8 +5,8 @@
 ![Laravel 12 and 13](https://img.shields.io/badge/Laravel-12%20%7C%2013-FF2D20.svg)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-RaceProof sends the same request from several real Laravel processes at the same
-time, against one test database, inside a normal PHPUnit or Pest test. Race
+RaceProof sends requests from several real Laravel processes at the same time,
+against one test database, inside a normal PHPUnit or Pest test. Race
 conditions like selling the last item twice or redeeming one coupon twice show
 up in your test suite instead of in production.
 
@@ -171,7 +171,10 @@ $result->assertInvariant(fn () => Order::count() === 1, 'Only one order may be c
 ```
 
 Each participant can have its own payload, headers, cookies, token or logged-in
-user through `forParticipant()`. See [writing tests](docs/writing-tests.md).
+user through `forParticipant()`. From 1.1 it can also send its own request, to
+race two actions such as paying and cancelling one order, and requests can be
+GET, PUT, PATCH or DELETE as well as POST. See
+[writing tests](docs/writing-tests.md#different-requests-per-participant).
 
 ## Commands
 

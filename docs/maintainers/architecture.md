@@ -55,9 +55,10 @@ ahead without the mark, as in 1.0.
 ## Plans
 
 An HTTP plan has one request spec. The race-wide request, auth and bootstrap
-specs are defaults; a participant spec can replace the payload, identity and
-bootstrap and merge headers and cookies. The parent runs each `forParticipant()`
-callback at once and only its validated JSON result goes into `plan.json`.
+specs are defaults; a participant spec can replace the method and URI (always
+together, and with their own payload), the payload, identity and bootstrap, and
+merge headers and cookies. The parent runs each `forParticipant()` callback at
+once and only its validated JSON result goes into `plan.json`.
 Workers pick their spec by participant ID.
 
 A plan can also list query checkpoints: a registered checkpoint name and the

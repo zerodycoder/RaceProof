@@ -8,6 +8,17 @@ use RaceProof\Laravel\Exceptions\InvalidRacePlan;
 
 final class RequestData
 {
+    public static function validateTarget(string $method, string $uri): void
+    {
+        if ($uri === '' || ! str_starts_with($uri, '/')) {
+            throw new InvalidRacePlan('The request URI must start with /.');
+        }
+
+        if (! preg_match('/^[A-Za-z]+$/D', $method)) {
+            throw new InvalidRacePlan('The request method is invalid.');
+        }
+    }
+
     /** @param array<string, mixed> $payload */
     public static function validatePayload(array $payload, string $path = 'payload'): void
     {

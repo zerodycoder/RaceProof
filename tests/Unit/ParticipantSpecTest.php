@@ -59,6 +59,44 @@ final class ParticipantSpecTest extends TestCase
         self::assertSame([], $request->payload);
     }
 
+    public function test_a_participant_request_replaces_the_default_request_and_its_payload(): void
+    {
+        $spec = (new ParticipantBuilder)
+            ->withPayload(['dropped' => true])
+            ->withHeaders(['X-Participant' => 'p2'])
+            ->deleteJson('/orders/1')
+            ->spec();
+        $plan = new RacePlan(
+            str_repeat('a', 32),
+            2,
+            new RequestSpec('POST', '/orders/1/pay', ['amount' => 5], ['X-Shared' => 'yes'], json: false),
+            participantSpecs: ['p2' => $spec],
+        );
+        $serialized = json_decode(json_encode($plan, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+        $restored = RacePlan::fromArray($serialized);
+
+        self::assertEquals($plan, $restored);
+        self::assertSame('POST', $restored->requestFor('p1')->method);
+        self::assertSame('/orders/1/pay', $restored->requestFor('p1')->uri);
+
+        $request = $restored->requestFor('p2');
+        self::assertSame('DELETE', $request->method);
+        self::assertSame('/orders/1', $request->uri);
+        self::assertSame([], $request->payload);
+        self::assertSame(['X-Shared' => 'yes', 'X-Participant' => 'p2'], $request->headers);
+        self::assertTrue($request->json);
+    }
+
+    public function test_a_later_override_keeps_the_participant_request(): void
+    {
+        $first = (new ParticipantBuilder)->patchJson('/orders/1', ['status' => 'cancelled'])->spec();
+        $second = (new ParticipantBuilder($first))->withPayload(['status' => 'paid'])->spec();
+
+        self::assertSame('PATCH', $second->method);
+        self::assertSame('/orders/1', $second->uri);
+        self::assertSame(['status' => 'paid'], $second->payload);
+    }
+
     public function test_the_fluent_participant_builder_accumulates_safe_overrides(): void
     {
         $user = new FixtureParticipantUser;
@@ -139,6 +177,21 @@ final class ParticipantSpecTest extends TestCase
                 new RequestSpec('POST', '/checkout'),
                 participantSpecs: ['p3' => new ParticipantSpec],
             ),
+        ];
+        yield 'method without a URI' => [
+            static fn () => new ParticipantSpec(method: 'POST'),
+        ];
+        yield 'URI without a method' => [
+            static fn () => new ParticipantSpec(uri: '/checkout'),
+        ];
+        yield 'relative request URI' => [
+            static fn () => (new ParticipantBuilder)->putJson('checkout'),
+        ];
+        yield 'invalid request method' => [
+            static fn () => new ParticipantSpec(method: "GET\n", uri: '/checkout'),
+        ];
+        yield 'unsafe request payload' => [
+            static fn () => (new ParticipantBuilder)->postJson('/checkout', ['unsafe' => new stdClass]),
         ];
         yield 'empty bearer token' => [
             static fn () => (new ParticipantBuilder)->withToken('  '),

@@ -56,6 +56,15 @@ final class RaceBuilderTest extends TestCase
             fn () => $this->app->make(RaceBuilder::class)
                 ->queue(static fn (string $participant): BuilderQueueJob => new BuilderQueueJob($participant))
                 ->forParticipant('p1', static fn ($participant) => $participant->withPayload(['unsafe' => true])),
+            fn () => $this->app->make(RaceBuilder::class)
+                ->queue(static fn (string $participant): BuilderQueueJob => new BuilderQueueJob($participant))
+                ->deleteJson('/checkout'),
+            fn () => $this->app->make(RaceBuilder::class)
+                ->queue(static fn (string $participant): BuilderQueueJob => new BuilderQueueJob($participant))
+                ->forParticipant('p1', static fn ($participant) => $participant->getJson('/checkout')),
+            fn () => $this->app->make(RaceBuilder::class)
+                ->forParticipant('p1', static fn ($participant) => $participant->getJson('/checkout'))
+                ->queue(static fn (string $participant): BuilderQueueJob => new BuilderQueueJob($participant)),
         ] as $invalidBuilder) {
             try {
                 $invalidBuilder();
