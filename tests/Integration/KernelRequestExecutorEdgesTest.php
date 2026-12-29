@@ -70,6 +70,33 @@ final class KernelRequestExecutorEdgesTest extends TestCase
         self::assertArrayNotHasKey('x-missing', $result->headers);
     }
 
+    public function test_after_response_work_that_fails_is_not_repeated_when_the_worker_exits(): void
+    {
+        $runs = 0;
+        Route::post('/raceproof/after-response', function () use (&$runs): string {
+            $this->app->terminating(function () use (&$runs): void {
+                $runs++;
+
+                throw new RuntimeException('after-response work failed');
+            });
+
+            return 'done';
+        });
+        $plan = $this->plan(new RequestSpec('POST', '/raceproof/after-response'));
+
+        try {
+            $this->app->make(RequestExecutor::class)->execute($plan, new ParticipantContext($plan->runId, 'p1'));
+            self::fail('The failure must reach the worker command.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('after-response work failed', $exception->getMessage());
+        }
+
+        // Laravel does this when the worker's Artisan command ends.
+        $this->app->terminate();
+
+        self::assertSame(1, $runs);
+    }
+
     private function plan(RequestSpec $request): RacePlan
     {
         return new RacePlan(str_repeat('1', 32), 2, $request);

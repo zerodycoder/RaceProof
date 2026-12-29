@@ -66,6 +66,9 @@ it('prevents overselling', function (): void {
   `DatabaseTransactions`: workers cannot see uncommitted rows.
 - Put database and other settings in the environment, not in `config()->set()`
   calls. Workers boot Laravel themselves and only inherit environment variables.
+- Reset the rows, files and jobs your endpoint creates before `run()`, and put
+  fakes in a bootstrap class. See
+  [jobs, files and fakes](#jobs-files-and-fakes).
 - Check the final data with `assertInvariant()`. Status counts alone do not
   show that the data is right.
 
@@ -208,3 +211,65 @@ throws, the worker never reports ready and the run fails with a
 Bindings, fakes and config changes made in the test itself never reach the
 workers. Use a bootstrap class for those, and the database for state every
 participant must see.
+
+## Jobs, files and fakes
+
+RaceProof deletes its own run files and the queues it creates for a
+[queue race](queues.md). Rows, files and jobs that your endpoint creates stay.
+`run()` returns only after every worker process has exited, so no worker is
+still writing when the test continues. Reset them at the start of each test, not
+at the end, so that a crashed run cannot affect the next one.
+
+- **Jobs.** Workers inherit `QUEUE_CONNECTION` from the test process. With
+  `sync`, which Laravel's default `phpunit.xml` sets, a dispatched job runs
+  inside the worker and is done when `run()` returns. With `database`, it stays
+  in the `jobs` table: assert on it there and delete it like any other row.
+  Jobs sent with `dispatchAfterResponse()` run inside the worker on any
+  connection and are done when `run()` returns too.
+- **Files.** Workers write to the real disk. Fake the disk as shown below, or
+  empty the folder before `run()`.
+- **Fakes.** `Queue::fake()`, `Storage::fake()` or `Http::fake()` in the test
+  does not reach the workers. The job runs, the file is written and the HTTP
+  request is sent, while `Queue::assertNothingPushed()` and
+  `Http::assertNothingSent()` still pass in the test.
+
+Call the fakes in a [bootstrap class](#bootstrap-a-participant) instead:
+
+```php
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use RaceProof\Laravel\Contracts\ParticipantBootstrap;
+use RaceProof\Laravel\Data\ParticipantContext;
+
+final class FakeExternalServices implements ParticipantBootstrap
+{
+    public function bootstrap(ParticipantContext $context, array $configuration): void
+    {
+        Storage::fake('local');
+        Http::fake(['*' => Http::response(['ok' => true])]);
+    }
+}
+```
+
+What a queue or HTTP fake records stays in its worker, so the test cannot assert
+on it. A storage fake writes to a folder on disk, which the test can read if it
+fakes the same disk before the race:
+
+```php
+Storage::fake('local');
+
+$result = race()
+    ->participants(2)
+    ->postJson('/api/exports')
+    ->withBootstrap(FakeExternalServices::class)
+    ->run();
+
+$result->assertInvariant(
+    fn () => count(Storage::disk('local')->allFiles('exports')) === 1,
+    'Exactly one export must be written.',
+);
+```
+
+Keep the call in the test even if you do not read the files. It empties the
+folder first; without it, workers can fail while they all delete the same old
+files.

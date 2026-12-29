@@ -106,6 +106,11 @@ deadlines from an injectable `RaceClock`; tests use in-memory versions of both.
   are collected.
 - Worker stdout and stderr are capped at `capture.worker_output_bytes`.
 
+A worker is an Artisan command that handles one HTTP request, so Laravel would
+terminate the application twice: after the response and when the command ends.
+`KernelRequestExecutor` clears the terminating callbacks and listeners after the
+first, because the application runs them once per request.
+
 An application response, including a rendered 500, is a participant result. An
 exception that escapes the executor is captured with its class and redacted
 message. Early exit, spawn timeout, run timeout and exit without a result have

@@ -113,6 +113,8 @@ If the test sees rows and the workers do not, an open transaction or a
 `RefreshDatabase` trait is hiding them. If workers use different settings than
 the test, the settings came from `config()->set()`; move them to the
 environment or a [bootstrap class](writing-tests.md#bootstrap-a-participant).
+The same goes for fakes such as `Storage::fake()`; see
+[jobs, files and fakes](writing-tests.md#jobs-files-and-fakes).
 If a database in Docker is reachable from your shell but not from the workers,
 test the exact `DB_HOST` and port from PHP.
 

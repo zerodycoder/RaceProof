@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Work that a request leaves for after its response runs once per worker:
+  `dispatchAfterResponse()` and `dispatch(...)->afterResponse()` jobs,
+  `terminating()` callbacks and listeners of Laravel's `Terminating` event.
+  Before, each of them ran a second time when the worker process ended, so a
+  race could show a duplicate that the application does not have. `defer()` was
+  not affected.
 - `getJson()`, `putJson()`, `patchJson()` and `deleteJson()` send a race's
   request with that method; before, only `postJson()` existed. Inside
   `forParticipant()`, all five give one participant its own request, so two
