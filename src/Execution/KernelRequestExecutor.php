@@ -7,8 +7,10 @@ namespace RaceProof\Laravel\Execution;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Config\Repository as Config;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Events\Terminating;
 use Illuminate\Http\Request;
 use RaceProof\Laravel\Contracts\RequestExecutor;
 use RaceProof\Laravel\Data\AuthSpec;
@@ -19,6 +21,7 @@ use RaceProof\Laravel\Exceptions\RaceProofException;
 use RaceProof\Laravel\Support\Clock;
 use RaceProof\Laravel\Support\ConfigValue;
 use RaceProof\Laravel\Support\SensitiveDataRedactor;
+use ReflectionObject;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -67,7 +70,29 @@ final readonly class KernelRequestExecutor implements RequestExecutor
             );
         } finally {
             if ($response instanceof Response) {
-                $this->kernel->terminate($request, $response);
+                $this->terminate($request, $response);
+            }
+        }
+    }
+
+    /**
+     * The worker is an Artisan command, so Laravel terminates the application a
+     * second time when it ends. Drop what the request has already run, or its
+     * after-response jobs and terminating callbacks would run twice.
+     */
+    private function terminate(Request $request, Response $response): void
+    {
+        try {
+            $this->kernel->terminate($request, $response);
+        } finally {
+            $app = $this->kernel->getApplication();
+            $app->make(Dispatcher::class)->forget(Terminating::class);
+
+            // Laravel has no public way to clear these.
+            $reflection = new ReflectionObject($app);
+
+            if ($reflection->hasProperty('terminatingCallbacks')) {
+                $reflection->getProperty('terminatingCallbacks')->setValue($app, []);
             }
         }
     }
