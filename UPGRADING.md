@@ -19,6 +19,31 @@ Every future release section must list required code/configuration changes,
 deprecated paths, and safe rollback constraints. "No migration required" must
 be stated explicitly when true.
 
+### From 1.0.1 to 1.1.0
+
+1.1 needs PHP 8.3 or newer; on PHP 8.2, stay on 1.0.1. Update both packages,
+the runtime first, because `raceproof/laravel` 1.1 needs `raceproof/runtime`
+1.1:
+
+```bash
+composer require raceproof/runtime:^1.1
+composer require raceproof/laravel:^1.1 --dev
+```
+
+Configuration and application code stay as they are, and the new methods are
+optional. Check these points:
+
+- Work that a request leaves for after its response, such as a job from
+  `dispatchAfterResponse()`, now runs once per worker instead of twice. A test
+  that expects the second run has to expect one now.
+- `raceproof:clean` leaves runs that are still running alone. A script that
+  calls it while another test run is active no longer removes that run's files.
+- `1.0.x` gets no more fixes; see the [security policy](SECURITY.md).
+- Deprecated paths: none.
+- Rollback: remove calls to the methods and arguments added in 1.1 (listed in
+  the [changelog](CHANGELOG.md)), then require `raceproof/laravel:1.0.1` first
+  and `raceproof/runtime:1.0.1` after it.
+
 ### From 1.0.0 to 1.0.1
 
 No code or configuration change is required. Update both packages together:
