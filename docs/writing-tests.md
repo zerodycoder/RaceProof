@@ -273,3 +273,12 @@ $result->assertInvariant(
 Keep the call in the test even if you do not read the files. It empties the
 folder first; without it, workers can fail while they all delete the same old
 files.
+
+`Storage::fake()` empties the folder on every call, in a worker too. Workers do
+this before the race starts, so they never delete each other's files, but a file
+that the test puts on the disk before `run()` is gone. If the endpoint needs such
+a file, call `Storage::persistentFake('local')` in the bootstrap class instead.
+It uses the same folder and does not empty it. This does not work with
+`php artisan test --parallel`: `Storage::fake()` then uses one folder per test
+process and `persistentFake()` does not, so the test cannot see the workers'
+files.
