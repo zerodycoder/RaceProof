@@ -1,6 +1,6 @@
 # Roadmap
 
-RaceProof 1.0 runs HTTP and queue races in separate Laravel worker processes
+RaceProof 1.1 runs HTTP and queue races in separate Laravel worker processes
 against one test database, holds the workers at checkpoints you place, and
 reports the result in PHPUnit or Pest, with human, JSON and JUnit output. It
 works with MySQL, PostgreSQL and SQLite files, on Laravel 12 and 13. What

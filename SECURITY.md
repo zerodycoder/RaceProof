@@ -9,9 +9,10 @@ this table then lists that line with its date.
 
 | Line | Security fixes |
 | --- | --- |
-| `1.0.x` | Supported |
+| `1.1.x` | Supported |
 | Latest commit on `main` | Supported |
-| `v1.0.0-beta.1` to `v1.0.0-rc.1` | Unsupported prereleases; upgrade to 1.0 |
+| `1.0.x` | Unsupported; upgrade to 1.1 |
+| `v1.0.0-beta.1` to `v1.0.0-rc.1` | Unsupported prereleases; upgrade to 1.1 |
 | Older commits | Unsupported |
 
 No hypothetical version is treated as supported.

@@ -1,21 +1,18 @@
 # Changelog
 
-## Unreleased
+## [1.1.0] - 2027-01-01
 
-- Both packages require PHP 8.3 or newer. Security support for PHP 8.2 ended on
-  31 December 2026. On PHP 8.2, Composer keeps installing 1.0.1.
-- Work that a request leaves for after its response runs once per worker:
-  `dispatchAfterResponse()` and `dispatch(...)->afterResponse()` jobs,
-  `terminating()` callbacks and listeners of Laravel's `Terminating` event.
-  Before, each of them ran a second time when the worker process ended, so a
-  race could show a duplicate that the application does not have. `defer()` was
-  not affected.
-- `getJson()`, `putJson()`, `patchJson()` and `deleteJson()` send a race's
-  request with that method; before, only `postJson()` existed. Inside
-  `forParticipant()`, all five give one participant its own request, so two
-  actions can race each other, such as paying and cancelling one order.
-  Additive; see
-  [different requests per participant](docs/writing-tests.md#different-requests-per-participant).
+A race can be set up without a `race_point()` call in the application, and
+participants can send different requests. Both packages now require PHP 8.3.
+[UPGRADING.md](UPGRADING.md) lists the few things to check.
+`raceproof/runtime` has no code changes; it is released as 1.1.0 because both
+packages share one version.
+
+- `releaseWhenAllReach()` takes an optional `beforeQuery` argument. Each worker
+  then stops just before its first query whose SQL contains that text, so a
+  race can be set up without a `race_point()` call in the application. An
+  unreleased query checkpoint names its query text in the failure. Additive;
+  see [checkpoints on a query](docs/checkpoints.md#checkpoints-on-a-query).
 - `holdBeforeWrites()` holds every worker before each insert, update or delete
   on a table it read earlier in the same request or job, with no
   `race_point()` call or query text. A hold is released when every worker
@@ -24,17 +21,26 @@
   still passes. The failure report names the holds (`write.products.1`) and
   says when one ended after its wait or nothing was held. Additive; see
   [holding before writes](docs/checkpoints.md#holding-before-writes).
+- `getJson()`, `putJson()`, `patchJson()` and `deleteJson()` send a race's
+  request with that method; before, only `postJson()` existed. Inside
+  `forParticipant()`, all five give one participant its own request, so two
+  actions can race each other, such as paying and cancelling one order.
+  Additive; see
+  [different requests per participant](docs/writing-tests.md#different-requests-per-participant).
+- Work that a request leaves for after its response runs once per worker:
+  `dispatchAfterResponse()` and `dispatch(...)->afterResponse()` jobs,
+  `terminating()` callbacks and listeners of Laravel's `Terminating` event.
+  Before, each of them ran a second time when the worker process ended, so a
+  race could show a duplicate that the application does not have. `defer()` was
+  not affected.
 - `raceproof:clean` leaves runs that are still running alone and says how many
   it kept. Before, it also deleted the files of a race that was running in
   another process, such as a parallel CI job, and that race then failed with
   `Cannot record timeline event for missing run`. A run whose test process
   died counts as finished and is removed. Each run now has a
   `<run-id>.lock` file next to its directory while it runs.
-- `releaseWhenAllReach()` takes an optional `beforeQuery` argument. Each worker
-  then stops just before its first query whose SQL contains that text, so a
-  race can be set up without a `race_point()` call in the application. An
-  unreleased query checkpoint names its query text in the failure. Additive;
-  see [checkpoints on a query](docs/checkpoints.md#checkpoints-on-a-query).
+- Both packages require PHP 8.3 or newer. Security support for PHP 8.2 ended on
+  31 December 2026. On PHP 8.2, Composer keeps installing 1.0.1.
 
 ## [1.0.1] - 2026-12-13
 
