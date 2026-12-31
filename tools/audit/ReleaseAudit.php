@@ -395,7 +395,7 @@ final class ReleaseAudit
         }
 
         self::exactKeys($matrix, ['php_ci', 'laravel_ci', 'database_ci', 'platforms'], '$.matrix', $errors);
-        self::exactStringList($matrix['php_ci'] ?? null, ['8.2', '8.5'], '$.matrix.php_ci', $errors);
+        self::exactStringList($matrix['php_ci'] ?? null, ['8.3', '8.5'], '$.matrix.php_ci', $errors);
         self::exactStringList($matrix['laravel_ci'] ?? null, ['12', '13'], '$.matrix.laravel_ci', $errors);
         self::exactStringList(
             $matrix['database_ci'] ?? null,
@@ -457,12 +457,12 @@ final class ReleaseAudit
             ? $runtimeManifest['require']
             : [];
 
-        if (($requirements['php'] ?? null) !== '^8.2') {
-            $errors[] = 'composer.json PHP support must remain ^8.2.';
+        if (($requirements['php'] ?? null) !== '^8.3') {
+            $errors[] = 'composer.json PHP support must remain ^8.3.';
         }
 
-        if (($runtimeRequirements['php'] ?? null) !== '^8.2') {
-            $errors[] = 'runtime/composer.json PHP support must remain ^8.2.';
+        if (($runtimeRequirements['php'] ?? null) !== '^8.3') {
+            $errors[] = 'runtime/composer.json PHP support must remain ^8.3.';
         }
 
         foreach (['auth', 'console', 'database', 'http', 'support'] as $component) {
@@ -542,7 +542,7 @@ final class ReleaseAudit
             'fetch-depth: 0',
             'gitleaks dir . --no-banner --redact',
             'gitleaks git . --no-banner --redact',
-            "php: '8.2'",
+            "php: '8.3'",
             "php: '8.5'",
             'mutation:',
             'composer test:mutation',

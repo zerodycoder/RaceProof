@@ -81,7 +81,7 @@ jobs:
         run: |
           check_names="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
             --jq '.check_runs[] | select(.conclusion == "success") | .name')"
-          grep -Fx 'tests (8.2, ^12.0, ^10.0)' <<< "$check_names"
+          grep -Fx 'tests (8.3, ^12.0, ^10.0)' <<< "$check_names"
           grep -Fx 'tests (8.5, ^13.0, ^11.0)' <<< "$check_names"
           grep -Fx 'coverage' <<< "$check_names"
           grep -F 'database (mysql, mysql:8.4' <<< "$check_names"

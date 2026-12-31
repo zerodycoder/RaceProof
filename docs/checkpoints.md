@@ -191,6 +191,76 @@ A checkpoint before the lock does not force the read-then-write overlap the way
 one right after the read does. If the lock is removed later, the workers still start the
 read together, but the test may not fail on every run.
 
+## When the first request rolls back
+
+A lock test usually checks that the second request is turned away. The opposite
+case matters too: when the first request fails while the second waits for the
+lock, the second one should get the item. RaceProof has no option for this. Make
+the first attempt fail in a
+[bootstrap class](writing-tests.md#bootstrap-a-participant), for example with a
+fake payment gateway:
+
+```php
+use App\Payments\PaymentDeclined;
+use App\Payments\PaymentGateway;
+use Illuminate\Support\Facades\Cache;
+use RaceProof\Laravel\Contracts\ParticipantBootstrap;
+use RaceProof\Laravel\Data\ParticipantContext;
+
+final class DeclineFirstPayment implements ParticipantBootstrap
+{
+    public function bootstrap(ParticipantContext $context, array $configuration): void
+    {
+        app()->bind(PaymentGateway::class, fn () => new class extends PaymentGateway
+        {
+            public function charge(int $productId): void
+            {
+                if (Cache::store('file')->add('first-payment', true, 60)) {
+                    usleep(500_000);
+
+                    throw new PaymentDeclined;
+                }
+            }
+        });
+    }
+}
+```
+
+The workers are separate processes, so they need a shared place to agree on who
+was first. `add()` succeeds for one worker only. The `file` store is shared; the
+`array` store that Laravel's default `phpunit.xml` sets is not. The pause gives
+the other worker time to get to the lock.
+
+```php
+Cache::store('file')->forget('first-payment');
+
+$result = race()
+    ->participants(2)
+    ->postJson('/api/checkout', ['product_id' => $product->id])
+    ->withBootstrap(DeclineFirstPayment::class)
+    ->run();
+
+$result->assertAllFinished();
+$result->assertStatusCount(402, 1);
+$result->assertStatusCount(201, 1);
+$result->assertInvariant(
+    fn () => $product->fresh()->stock === 0 && Order::query()->count() === 1,
+    'The second customer must get the last item.',
+);
+```
+
+This passes when the payment and the stock update are in the same transaction.
+It fails for code that commits the stock update first and gives the item back
+when the payment fails: the second customer gets a 409, although the item is
+back in stock a moment later. If that is what you want, assert the 409 instead.
+
+When the code updates the stock before it charges,
+[`holdBeforeWrites()`](#holding-before-writes) gives the other worker the same
+time without `usleep()`. It does not help when the charge comes first, because
+the request fails before any write is held.
+
+Run this test on MySQL or PostgreSQL. SQLite ignores `lockForUpdate()`.
+
 ## Install the runtime in production
 
 `race_point()` and `Checkpoint` live in `raceproof/runtime`, a separate package
@@ -210,7 +280,7 @@ need `raceproof/laravel` in `require-dev`.
 ## What a checkpoint does in production
 
 Nothing. Outside a RaceProof worker, `race_point()` returns at once. The runtime
-needs only PHP 8.2. It has no Laravel code and no commands, starts no
+needs only PHP 8.3. It has no Laravel code and no commands, starts no
 processes, opens no files or network connections, and does not read
 environment variables, headers or request input.
 

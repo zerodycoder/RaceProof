@@ -6,7 +6,7 @@ RaceProof accepts focused changes that make Laravel concurrency tests safer, mor
 
 Requirements:
 
-- PHP 8.2 or newer;
+- PHP 8.3 or newer;
 - Composer 2;
 - an operating system with `proc_open`;
 - a file-backed SQLite database for package smoke tests;

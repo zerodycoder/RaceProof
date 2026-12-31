@@ -24,7 +24,7 @@ These entries identify mutation-sensitive branch, timeout, cleanup, redaction, s
 
 | Dimension | Continuously verified evidence |
 | --- | --- |
-| PHP | 8.2, 8.5 |
+| PHP | 8.3, 8.5 |
 | Laravel | 12, 13 |
 | Database | mysql:8.4, pgsql:17 |
 

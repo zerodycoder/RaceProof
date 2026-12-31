@@ -53,7 +53,7 @@ final class RuntimePackageTest extends TestCase
             JSON_THROW_ON_ERROR,
         );
 
-        self::assertSame(['php' => '^8.2'], $manifest['require']);
+        self::assertSame(['php' => '^8.3'], $manifest['require']);
 
         $sourcePaths = array_merge(
             glob($runtime.'/src/*.php') ?: [],

@@ -1,7 +1,7 @@
 # RaceProof
 
 [![Tests](https://github.com/zerodycoder/RaceProof/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/zerodycoder/RaceProof/actions/workflows/tests.yml)
-![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4.svg)
+![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4.svg)
 ![Laravel 12 and 13](https://img.shields.io/badge/Laravel-12%20%7C%2013-FF2D20.svg)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
