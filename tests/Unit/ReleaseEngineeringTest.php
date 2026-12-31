@@ -152,7 +152,7 @@ final class ReleaseEngineeringTest extends TestCase
         self::assertArrayNotHasKey('require-dev', $laravel);
         self::assertArrayNotHasKey('autoload-dev', $laravel);
         self::assertArrayNotHasKey('scripts', $laravel);
-        self::assertSame(['php' => '^8.2'], $runtime['require']);
+        self::assertSame(['php' => '^8.3'], $runtime['require']);
 
         $laravelZip = new ZipArchive;
         self::assertTrue($laravelZip->open($first['laravel']['path']));

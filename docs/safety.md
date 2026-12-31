@@ -46,8 +46,8 @@ delete them soon. Queue job payloads are never written to run files or reports.
 
 | | Supported | Tested in CI |
 | --- | --- | --- |
-| PHP | 8.2 and newer | 8.2 and 8.5 |
-| Laravel | 12 and 13 | 12 on PHP 8.2, 13 on PHP 8.5 |
+| PHP | 8.3 and newer | 8.3 and 8.5 |
+| Laravel | 12 and 13 | 12 on PHP 8.3, 13 on PHP 8.5 |
 | Databases | MySQL and PostgreSQL; SQLite files for trying things out | MySQL 8.4, PostgreSQL 17, SQLite |
 | Queues | `database` and single-node `redis` | database queues, Redis 7.4 |
 

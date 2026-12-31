@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Both packages require PHP 8.3 or newer. Security support for PHP 8.2 ended on
+  31 December 2026. On PHP 8.2, Composer keeps installing 1.0.1.
 - Work that a request leaves for after its response runs once per worker:
   `dispatchAfterResponse()` and `dispatch(...)->afterResponse()` jobs,
   `terminating()` callbacks and listeners of Laravel's `Terminating` event.

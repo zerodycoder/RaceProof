@@ -210,7 +210,7 @@ need `raceproof/laravel` in `require-dev`.
 ## What a checkpoint does in production
 
 Nothing. Outside a RaceProof worker, `race_point()` returns at once. The runtime
-needs only PHP 8.2. It has no Laravel code and no commands, starts no
+needs only PHP 8.3. It has no Laravel code and no commands, starts no
 processes, opens no files or network connections, and does not read
 environment variables, headers or request input.
 

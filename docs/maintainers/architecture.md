@@ -138,7 +138,7 @@ into `raceproof/runtime`; [checkpoints](../checkpoints.md#why-a-separate-package
 gives the reasons. It lives in `runtime/`, is published to its own repository
 by a subtree split (see [releasing](releasing.md)), and contains only
 `Checkpoint::sync()`, `race_point()`, the `CheckpointHandler` contract and
-`CheckpointActivation`. It needs only PHP 8.2.
+`CheckpointActivation`. It needs only PHP 8.3.
 
 The worker command calls `Checkpoint::activate()` after it has validated its
 environment and plan; deactivation needs the exact `CheckpointActivation` it got

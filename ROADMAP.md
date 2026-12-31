@@ -9,13 +9,6 @@ shipped in each release is in the [changelog](CHANGELOG.md).
 The items below are plans without dates. If one of them matters to you, or
 something you need is missing, open an issue.
 
-## 1.1
-
-- `raceproof/laravel` requires PHP 8.3 or newer. Security support for PHP 8.2
-  ends on 31 December 2026, and the
-  [versioning policy](docs/maintainers/api-and-versioning.md) allows dropping
-  it in a minor release after that.
-
 ## Later
 
 - Release the same checkpoint name more than once in a run, for a
